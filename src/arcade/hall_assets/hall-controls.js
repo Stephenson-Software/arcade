@@ -2,9 +2,10 @@
 /* The hall's controls, with no DOM and no engine, so the same code runs in
    the page and under node (tests/browser/hall_controls_test.cjs):
 
-     HallControls.pad(gamepad)          -> {forward, right, run, lookX, lookY, a, b, select}
-                                           from a "standard" mapping Gamepad
-     HallControls.edges(prev, now)      -> {a, b, select}: true on the frame a button went down
+     HallControls.pad(gamepad)          -> {forward, right, run, lookX, lookY, a, b, y, select, up, down}
+                                           from a "standard" mapping Gamepad (up/down: the walk
+                                           pushed past half way, for moving through a list)
+     HallControls.edges(prev, now)      -> {a, b, y, select, up, down}: true on the frame it went down
      HallControls.LOOK_RATE             -> rad/s at full right-stick deflection
      HallControls.settings.load(storage, fallback) -> the visitor's settings (never throws)
      HallControls.settings.save(storage, s)        -> true if they were kept
@@ -13,7 +14,8 @@
      HallControls.project(view, p)         -> where a point is on screen, or the edge to point from
 
    The left stick (or the d-pad) walks; the right stick looks, and only the
-   visitor's own stick turns the view; A plays; B goes back. A stick inside
+   visitor's own stick turns the view; A plays; B goes back; Y finds a game
+   (hall-finder.js). A stick inside
    its dead zone reads exactly 0, so a resting, slightly worn stick never
    drifts the walk or turns the view on its own. */
 (function (root) {
@@ -41,7 +43,7 @@
   }
 
   function pad(gp) {
-    const out = {forward: 0, right: 0, run: false, lookX: 0, lookY: 0, a: false, b: false, select: false};
+    const out = {forward: 0, right: 0, run: false, lookX: 0, lookY: 0, a: false, b: false, y: false, select: false, up: false, down: false};
     if (!gp || gp.connected === false) return out;
     const [lx, ly, lm] = deadzone(axis(gp, 0), axis(gp, 1));
     // The d-pad (standard buttons 12-15) walks too.
@@ -56,13 +58,17 @@
     out.lookY = ry * Math.abs(ry);
     out.a = pressed(gp, 0);
     out.b = pressed(gp, 1);
+    out.y = pressed(gp, 3);
     out.select = pressed(gp, 8);
+    out.up = out.forward > 0.5;
+    out.down = out.forward < -0.5;
     return out;
   }
 
   function edges(prev, now) {
     prev = prev || {};
-    return {a: !!now.a && !prev.a, b: !!now.b && !prev.b, select: !!now.select && !prev.select};
+    const went = (k) => !!now[k] && !prev[k];
+    return {a: went("a"), b: went("b"), y: went("y"), select: went("select"), up: went("up"), down: went("down")};
   }
 
   /* The first connected gamepad in a navigator.getGamepads() list (it has

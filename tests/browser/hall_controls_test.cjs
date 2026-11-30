@@ -57,9 +57,24 @@ test("the dead zone is radial and rescaled: just past it reads small, the edge r
 
 test("A plays, B goes back, View/Select is read: once each, on the frame they go down", () => {
   const a0 = C.pad(gamepad()), a1 = C.pad(gamepad(undefined, [0])), a2 = C.pad(gamepad(undefined, [0]));
-  assert.deepStrictEqual(C.edges(a0, a1), {a: true, b: false, select: false});
-  assert.deepStrictEqual(C.edges(a1, a2), {a: false, b: false, select: false});
-  assert.deepStrictEqual(C.edges(null, C.pad(gamepad(undefined, [1, 8]))), {a: false, b: true, select: true});
+  const none = {a: false, b: false, y: false, select: false, up: false, down: false};
+  assert.deepStrictEqual(C.edges(a0, a1), Object.assign({}, none, {a: true}));
+  assert.deepStrictEqual(C.edges(a1, a2), none);
+  assert.deepStrictEqual(C.edges(null, C.pad(gamepad(undefined, [1, 8]))), Object.assign({}, none, {b: true, select: true}));
+});
+
+test("Y finds a game; the walk pushed past half way (or the d-pad) steps up and down a list, once per push", () => {
+  const none = {a: false, b: false, y: false, select: false, up: false, down: false};
+  assert.deepStrictEqual(C.edges(C.pad(gamepad()), C.pad(gamepad(undefined, [3]))), Object.assign({}, none, {y: true}));
+  // Stick: y axis is down-positive, so -1 is "up".
+  const rest = C.pad(gamepad()), up = C.pad(gamepad([0, -1, 0, 0])), down = C.pad(gamepad([0, 0.9, 0, 0]));
+  assert.deepStrictEqual(C.edges(rest, up), Object.assign({}, none, {up: true}));
+  assert.deepStrictEqual(C.edges(up, up), none);  // held: once
+  assert.deepStrictEqual(C.edges(rest, down), Object.assign({}, none, {down: true}));
+  // A light push (inside half way) is not a step.
+  assert.ok(!C.pad(gamepad([0, -0.45, 0, 0])).up);
+  // The d-pad (12 up, 13 down) steps too.
+  assert.deepStrictEqual(C.edges(rest, C.pad(gamepad(undefined, [13]))), Object.assign({}, none, {down: true}));
 });
 
 test("nothing is read from a missing, disconnected or odd pad", () => {

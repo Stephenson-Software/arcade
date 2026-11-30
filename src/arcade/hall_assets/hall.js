@@ -67,6 +67,33 @@
      themselves or turn well away from it. */
   let chosen = null;
   function goTo(c) { target = W.front(c, standOff()); chosen = c.slug; }
+  /* Straight to a cabinet, from anywhere ("Find a game", hall-finder.js): a
+     walk across the hall would snag on the rows, so the view dips to dark,
+     the visitor stands in front of it facing it (as /hall/?at=<slug> starts
+     them) and the view comes back. Reduce motion: no dip. */
+  let arriving = 0;
+  function arrive(c) {
+    const f = W.front(c, standOff()), fade = $("fade"), token = ++arriving;
+    const land = () => {
+      if (token !== arriving || !me) return;
+      me = Object.assign({}, me, W.resolve(f.x, f.z, world), {vx: 0, vz: 0, speed: 0, yaw: f.yaw, pitch: 0.12});
+      kit.cam.yaw = f.yaw; kit.cam.pitch = 0.12; camSeen = null;
+      target = null; chosen = c.slug; keys.clear(); clearFocus();
+      announce(`${c.title}. You are in front of its cabinet.`);
+      state.arrived = c.slug;
+    };
+    if (reducedMotion || (tr && tr.state !== "idle")) { land(); return; }
+    fade.style.backgroundColor = "rgb(8,6,14)";
+    fade.style.transition = "opacity .18s ease";
+    fade.style.opacity = "0";
+    fade.hidden = false;
+    requestAnimationFrame(() => { fade.style.opacity = "1"; });
+    setTimeout(() => {
+      land();
+      fade.style.opacity = "0";
+      setTimeout(() => { if (token !== arriving) return; fade.hidden = true; fade.style.transition = ""; }, 220);
+    }, 200);
+  }
   const state = {posters: 0, posterErrors: 0, sides: 0, frames: 0, mode: self.crossOriginIsolated ? "isolated" : "plain"};
 
   /* --------------------------------------------------------- the heap */
@@ -1086,8 +1113,9 @@
   let stickIn = {forward: 0, right: 0, run: false}, stickPointer = null, touchSeen = touchFirst;
   const typing = (e) => e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "checkbox";
   const MOVE = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"]);
+  const finding = () => !!(window.__hallFinder && window.__hallFinder.isOpen);
   window.addEventListener("keydown", (e) => {
-    if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || finding()) return;
     const k = e.key.toLowerCase();
     if (tr && tr.state !== "idle") {
       if (k === "escape") { if (tr.state === "playing") closeFrame(); else tr.skip(nowMs()); e.preventDefault(); }
@@ -1407,7 +1435,13 @@
         kit.cam.pitch = Math.min(Math.max(camSeen.pitch + dpitch * sens * flip, -1.2), 1.2);
       }
     }
-    const pad = pollPad() || {forward: 0, right: 0, run: false, lookX: 0, lookY: 0, down: {}};
+    let pad = pollPad() || {forward: 0, right: 0, run: false, lookX: 0, lookY: 0, down: {}};
+    // Y opens "Find a game"; while it is open the pad moves through its list, not the visitor.
+    if (window.__hallFinder && (pad.down.y || finding())) {
+      window.__hallFinder.pad(pad.down);
+      pad = {forward: 0, right: 0, run: false, lookX: 0, lookY: 0, down: {}};
+    }
+    if (finding()) { keys.clear(); target = null; }
     if (pad.lookX || pad.lookY) {
       kit.cam.yaw += pad.lookX * C.LOOK_RATE * sens * dt;
       kit.cam.pitch = Math.min(Math.max(kit.cam.pitch + pad.lookY * C.LOOK_RATE * 0.7 * sens * flip * dt, -1.2), 1.2);
@@ -1829,6 +1863,7 @@
     get settings() { return Object.assign({}, settings, {reducedMotion, fov}); },
     get pad() { return state.pad || null; },
     walkTo(slug) { const c = layout.cabinets.find((k) => k.slug === slug); if (c) goTo(c); return !!c; },
+    go(slug) { const c = layout.cabinets.find((k) => k.slug === slug); if (c) arrive(c); return !!c; },
     play(slug) { play(layout.cabinets.find((k) => k.slug === slug)); },
     back: closeFrame,
     howFor(slug) { const c = layout.cabinets.find((k) => k.slug === slug); return c ? canFrame(c) : null; },

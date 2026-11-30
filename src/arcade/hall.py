@@ -434,6 +434,9 @@ def layout(games, style=None):
                 "author": game.get("author"),
             }
         )
+        # What the hall's "Find a game" looks in: the list page's own search text,
+        # so both find the same games for the same words (hall-finder.js).
+        cabinets[-1]["search"] = filters.search_text(cabinets[-1])
     return {
         "room": room_for(len(ordered), style, featured),
         "cabinet": {

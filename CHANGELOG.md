@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- "Find a game" in the hall: the bar's magnifier (or F, /, or Y on a controller) opens a panel with a
+  search box, "Continue playing" (the games this browser opened last, the list page's `arcade.recent`)
+  and "Surprise me". Picking one takes the visitor straight to that cabinet, facing it, after a short
+  fade (none with Reduce motion). The search finds exactly what the list page's search box finds for the
+  same words: each cabinet in `layout.json` carries the list's own search text (`search`). On a phone the
+  bar's Find and Sound become icons up to 480 px to make room.
+
 - Several featured games, chosen in the registry: an optional `featured: <n>` per game in `games.yaml`
   (a whole number from 1, its place among the featured games; two games may not share one), reported
   by `/api/games` as `featured`. The hall's stage holds every featured game side by side in that order,
