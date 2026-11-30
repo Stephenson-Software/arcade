@@ -8,7 +8,10 @@
      HallWalk.settle(x, z, world)            -> the nearest clear spot (for places saved under an older layout)
      HallWalk.step(me, input, dt, world)     -> the visitor after dt seconds of input (eased velocity, sliding)
      HallWalk.bob(phase, speed)              -> head-bob height offset (off unless asked for)
-     HallWalk.near(me, layout)               -> the cabinet the visitor is at, or null
+     HallWalk.near(me, layout, chosen)       -> the cabinet the visitor is at (and faces), or null;
+                                                chosen (a slug) need only not be behind them
+     HallWalk.viewFov(fov, aspect)           -> the vertical fov to draw with: fov, widened on a
+                                                tall view so it still sees MIN_HFOV degrees across
      HallWalk.front(cabinet, d)              -> {x, z, yaw}: d metres in front of it, facing it
      HallWalk.stick(dx, dy, radius)          -> a joystick offset in CSS px -> {forward, right, run}
      HallWalk.ray(view, nx, ny)              -> a camera ray through normalised screen coords
@@ -27,6 +30,10 @@
   const SUBSTEP = 0.04;
   const REACH = 2.3;               // within this of a cabinet's front you can play it
   const FOV = 62;                   // vertical, degrees (hall3d/main.cpp's default)
+  const MIN_HFOV = 66;              // degrees across that a tall (portrait) view keeps
+  const MAX_VFOV = 100;             // ...without the vertical fov going past this
+  const FACING = 0.3;               // cos of how far off the view a cabinet can be and still be "at" it (~73 deg)
+  const CHOSEN_FACING = -0.3;       // ...and one the visitor walked to on purpose (~107 deg)
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -173,7 +180,7 @@
 
   /* The cabinet whose front the visitor stands at (nearest first), preferring
      the one they look towards. */
-  function near(me, layout) {
+  function near(me, layout, chosen = null) {
     let best = null, bestScore = Infinity;
     const fx = -Math.cos(me.yaw), fz = -Math.sin(me.yaw);
     for (const c of layout.cabinets) {
@@ -185,10 +192,24 @@
       const side = (me.x - fr.o[0]) * fr.f[0] + (me.z - fr.o[2]) * fr.f[2];
       if (side < 0.5) continue;
       const facing = d > 1e-6 ? (dx * fx + dz * fz) / d : 1;
+      // Beside the visitor and out of sight is not the one they are at.
+      if (facing < (c.slug === chosen ? CHOSEN_FACING : FACING)) continue;
       const score = d - 0.6 * facing;
       if (score < bestScore) { bestScore = score; best = c; }
     }
     return best;
+  }
+
+  /* A portrait phone has a narrow view across: at the settings' vertical fov
+     (62 degrees on a 390x664 screen) it sees ~39 degrees, so down an aisle
+     there are only cabinet sides. Widen the vertical fov until the view sees
+     MIN_HFOV across (or the setting's own, if wider), capped at MAX_VFOV. */
+  function viewFov(fov, aspect) {
+    const f = Number.isFinite(fov) ? fov : FOV;
+    if (!(aspect > 0) || aspect >= 1) return f;
+    const rad = Math.PI / 180;
+    const need = 2 * Math.atan(Math.tan(MIN_HFOV * rad / 2) / aspect) / rad;
+    return Math.max(f, Math.min(MAX_VFOV, need));
   }
 
   function stick(dx, dy, radius) {
@@ -247,8 +268,8 @@
     return {x: 0, z: Math.min(5.2, layout.room.near - 1.2), yaw: Math.PI / 2, pitch: 0.06};
   }
 
-  const HallWalk = {frame, world, resolve, clear, settle, step, near, front, stick, ray, pick, spawn, bob,
-    RADIUS, EYE, WALK, RUN, REACH, FOV, ACCEL, DAMP};
+  const HallWalk = {frame, world, resolve, clear, settle, step, near, front, viewFov, stick, ray, pick, spawn, bob,
+    RADIUS, EYE, WALK, RUN, REACH, FOV, MIN_HFOV, MAX_VFOV, FACING, ACCEL, DAMP};
   if (typeof module !== "undefined" && module.exports) module.exports = HallWalk;
   else root.HallWalk = HallWalk;
 })(typeof window !== "undefined" ? window : globalThis);

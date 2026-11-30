@@ -109,6 +109,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The hall on a portrait phone draws a wider view (it keeps at least 66 degrees across, up to a
+  100 degree vertical field of view), so walking down an aisle shows the cabinets' screens, not only
+  their sides. Landscape screens and the Field of view setting are unchanged.
+- The hall's card and play button name only a cabinet the visitor is facing (within about 73 degrees
+  of the view), not one beside them and out of sight. A cabinet they chose to walk to (a click, a tap,
+  Tab, the map) stays offered unless they turn their back on it or walk off themselves, since the walk
+  there never turns the view.
+- The hall's help opens by itself on a first visit only (then from "?"), and closes as soon as the
+  visitor walks or looks round instead of staying 9 seconds.
+- On a phone (up to 480 px) the bar no longer shows a clipped "5.." where it names the spot; the card
+  names the cabinet.
+
 - Internal: the server's hosting policy (which game a host names, `/api/games` descriptions, upload and
   rollback, play counting) moved out of `server.py` into `src/arcade/hosting/`, a pure core behind small
   ports (`GameCatalog`, `VersionStore`, `PlayCounter`, `EventReporter`, `ReleaseNotes`) with the

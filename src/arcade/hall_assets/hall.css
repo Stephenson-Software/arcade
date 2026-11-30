@@ -82,7 +82,10 @@ body.moving #bar > * { pointer-events: none; }
 #player-frame { flex: 1; width: 100%; border: 0; display: block; background: #000; }
 .nojs { position: fixed; inset: auto 16px 16px; }
 body.touch #bar #look { display: none; }
-@media (max-width: 480px) { #bar #look { display: none; } #where { font-size: 12px; } }
+/* On a phone the bar has room for a word or two at most ("5.." helped no
+   one), and the card already names the cabinet: the line keeps its place as
+   the bar's spacer but says nothing (the live region still reads it). */
+@media (max-width: 480px) { #bar #look { display: none; } #where { font-size: 0; } }
 /* Economy (hall.js setEconomy): a blur behind the buttons is redrawn with
    every frame of the canvas under it, which costs a software renderer more
    than the hall itself. Solid panels instead. */
@@ -288,7 +291,4 @@ body.touch #bar #visible-pill { min-height: 44px; min-width: 44px; }
   #bar #sound svg { display: block; }
   body.touch #bar #leave, body.touch #bar #sound { width: 44px; min-height: 44px; }
 }
-/* There, the line saying where you are keeps its place as the bar's spacer but
-   shows no text (a few letters and an ellipsis say nothing); the card says it. */
-@media (max-width: 389px) { #where { font-size: 0; } }
-@media (max-width: 480px) { body.visible-me #where { font-size: 0; } }
+/* (The line saying where you are shows no text up to 480 px: see #bar #look above.) */
