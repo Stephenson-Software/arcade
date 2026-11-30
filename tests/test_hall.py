@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from arcade import hall, hall_model, server
+from arcade import filters, hall, hall_model, server
 
 from helpers import TOKEN_SHA, game, registryText
 
@@ -693,6 +693,41 @@ def test_the_committed_engine_is_what_build_sh_names():
         "_hall_pose_meshes",
     ):
         assert export in script
+
+
+def test_find_a_game_finds_what_the_list_finds(tmp_path):
+    """tests/browser/hall_finder_test.cjs (plain node): the hall's "Find a game"
+    finds the same games as the list page's search box for the same words
+    (filters.search_text, every word), plus its recent and random picks."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    games = [entry("g%02d" % i, "Stephenson-Software/G%d" % i, plays=i) for i in range(12)]
+    games[1].update(tags=["halloween"], engine="strata", title="Familiar")
+    games[2].update(tags=["halloween"], engine="tak", title="Night Ferry")
+    games[3].update(engine="strata", author="Jon McElyea", title="Forward One")
+    games[4].update(title="Tidewater", engine="tak")
+    games[5]["current"] = None
+    layout = hall.layout(games)
+    queries = ["", "fam", "halloween", "HALLOWEEN strata", "strata 3d", "tak console", "jon", "mcelyea forward",
+               "g0", "nothing-like-this", "  night   ferry "]
+    # What the list page's search box (?q=) finds, by its own Filter.found.
+    expected = {q: [c["slug"] for c in layout["cabinets"] if filters.Filter(q=q).found(c)] for q in queries}
+    # The layout carries the list's own search text, so the two cannot drift apart.
+    for c in layout["cabinets"]:
+        assert c["search"] == filters.search_text(c)
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"layout": layout, "expected": expected}))
+    run = subprocess.run(
+        [node, os.path.join(ROOT, "tests", "browser", "hall_finder_test.cjs"), str(path)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
 
 
 @pytest.mark.parametrize("featured", [1, 4])

@@ -292,3 +292,62 @@ body.touch #bar #visible-pill { min-height: 44px; min-width: 44px; }
   body.touch #bar #leave, body.touch #bar #sound { width: 44px; min-height: 44px; }
 }
 /* (The line saying where you are shows no text up to 480 px: see #bar #look above.) */
+
+/* "Find a game" (hall-finder.js): the bar's magnifier, F, / or Y. A panel under
+   the bar with a search box, "Continue playing", every game and "Surprise me";
+   picking one takes the visitor to its cabinet. On a phone it fills the width
+   and the stick, card and play button step aside while it is open. */
+#bar #find-btn { gap: 6px; }
+#bar #find-btn svg { flex: none; }
+@media (max-width: 480px) {
+  #bar { gap: 6px; }
+  #bar #find-btn, #bar #sound { padding: 0; width: 40px; justify-content: center; }
+  #bar #find-btn .label, #bar #sound .label { display: none; }
+  #bar #sound svg { display: block; }
+  body.touch #bar #find-btn, body.touch #bar #sound { width: 44px; min-height: 44px; }
+  /* With the pill too, "All games" is its arrow (its name stays, as aria-label). */
+  body.visible-me #bar #leave { padding: 0; width: 44px; justify-content: center; }
+  body.visible-me #bar #leave .label { display: none; }
+}
+/* Under 390 px there is no room for seven: with the pill, "All games" leaves the
+   bar for the finder ("Every game as a list"). */
+@media (max-width: 389px) { body.visible-me #bar #leave { display: none; } }
+#finder { position: fixed; z-index: 4; top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  right: max(12px, env(safe-area-inset-right)); width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(16px, env(safe-area-inset-bottom)));
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(16, 12, 30, .92);
+  border: 1px solid var(--line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); outline: none; }
+#finder[hidden] { display: none; }
+#finder .top { display: flex; gap: 8px; }
+#finder-q { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(0, 0, 0, .35); color: var(--fg); font: inherit; font-size: 16px; }
+#finder-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#finder-close { flex: none; width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line);
+  background: transparent; color: var(--fg); font-size: 22px; cursor: pointer; }
+#finder .row { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+#finder-count { flex: 1; }
+#finder-list-link { color: var(--muted); }
+body:not(.visible-me) #finder-list-link { display: none; }
+@media (min-width: 390px) { #finder-list-link { display: none; } }
+#finder-random { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent);
+  background: transparent; color: var(--fg); font-weight: 600; cursor: pointer; }
+body.touch #finder-random { min-height: 44px; }
+#finder-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+#finder-list .h { padding: 8px 6px 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+#finder-list .none { padding: 12px 6px; color: var(--muted); }
+#finder-list button { display: grid; grid-template-columns: 10px 1fr; grid-template-rows: auto auto; column-gap: 10px;
+  width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--fg); text-align: left; cursor: pointer; }
+#finder-list button .sw { grid-row: 1 / 3; align-self: stretch; border-radius: 3px; }
+#finder-list button .t { font-weight: 600; }
+#finder-list button .m { color: var(--muted); font-size: 12px; }
+#finder-list button.soon { opacity: .6; }
+#finder-list button:hover, #finder-list button[aria-selected="true"] { background: rgba(169, 139, 255, .18); }
+#finder-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#finder-list .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #ffd23f;
+  color: #1a1400; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+@media (max-width: 480px) { #finder { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; } }
+body.finding #stick, body.finding #prompt, body.touch.finding #card, body.finding #map { visibility: hidden; }
+/* A slow device's bar sits at the bottom: the list ends above it. */
+body:has(.sk-slow) #finder { max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(24px, env(safe-area-inset-bottom)) - 76px); }
+body.touch:has(.sk-slow) #finder { max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(24px, env(safe-area-inset-bottom)) - 150px); }
