@@ -24,6 +24,7 @@
   const params = new URLSearchParams(location.search);
   const touchFirst = matchMedia("(hover: none), (pointer: coarse)").matches;
   const POS_KEY = "arcade-hall.pos";
+  const HELPED_KEY = "arcade-hall.helped";  // "1" once the help has opened by itself
   const TEX_MIPS = 1, TEX_CLAMP = 2 | 4;
   // hall3d/main.cpp keeps these meshes drawn after the rest: the room's big
   // surfaces, so the pixels the cabinets hide are never shaded.
@@ -40,6 +41,16 @@
     hum: StrataKit.store.get("arcade-hall.sound") === "1",
   });
   let reducedMotion = settings.reduceMotion, fov = settings.fov;
+  /* The fov the hall draws with: the setting's, widened on a portrait view
+     (HallWalk.viewFov) so cabinets down an aisle show their screens. */
+  const aspectNow = () => canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+  const drawFov = () => W.viewFov(fov, aspectNow());
+  let sentFov = null;
+  function sendView() {
+    if (!mod || !layout) return;
+    sentFov = drawFov();
+    mod._hall_set_view(economy ? ECONOMY_AMBIENT : (layout.room.style ? layout.room.style.ambient : 0.32), sentFov);
+  }
   let bobOn = params.has("bob") ? params.get("bob") === "1" : settings.bob;
 
   const session = {
@@ -49,6 +60,13 @@
 
   let layout = null, world = null, mod = null, kit = null;
   let me = null, near = null, target = null, playing = null;
+  let autoHelp = null;  // where the visitor stood when the help opened by itself
+  /* The cabinet the visitor chose to walk to (a click, a tap, Tab, the map).
+     The walk there never turns the view, so they can arrive with it off to a
+     side: it stays the one they are at (HallWalk.near) until they walk off
+     themselves or turn well away from it. */
+  let chosen = null;
+  function goTo(c) { target = W.front(c, standOff()); chosen = c.slug; }
   const state = {posters: 0, posterErrors: 0, sides: 0, frames: 0, mode: self.crossOriginIsolated ? "isolated" : "plain"};
 
   /* --------------------------------------------------------- the heap */
@@ -361,8 +379,8 @@
   function drawPeople() {
     const P = window.HallPeople;
     if (!P || !scenePoints || !kit) return;
-    const out = P.frame({x: kit.cam.tx, y: kit.cam.ty, z: kit.cam.tz, yaw: kit.cam.yaw, pitch: kit.cam.pitch, fov,
-      aspect: canvas.clientWidth / Math.max(canvas.clientHeight, 1), width: canvas.clientWidth, height: canvas.clientHeight,
+    const out = P.frame({x: kit.cam.tx, y: kit.cam.ty, z: kit.cam.tz, yaw: kit.cam.yaw, pitch: kit.cam.pitch, fov: drawFov(),
+      aspect: aspectNow(), width: canvas.clientWidth, height: canvas.clientHeight,
       lite: economy || touchFirst, reduced: reducedMotion, layout});
     state.people = P.stats;
     // Ghosts and fading people: translucent meshes, built once per slot and colour, then only moved.
@@ -409,7 +427,7 @@
     sceneItems = items;
     rows(mod._hall_set_items, items);
     rows(mod._hall_set_points, points);
-    mod._hall_set_view(layout.room.style ? layout.room.style.ambient : 0.32, fov);
+    sendView();
     setLights();
   }
 
@@ -892,7 +910,7 @@
   const nowMs = () => (kit && kit.driven ? clock : performance.now());
   const standPose = () => ({x: me.x, y: W.EYE, z: me.z, yaw: kit.cam.yaw, pitch: kit.cam.pitch});
   const screenPose = (c) => HallPlay.screenPose(c.fr, layout.cabinet.screen,
-    canvas.clientWidth / Math.max(canvas.clientHeight, 1), fov);
+    aspectNow(), drawFov());
   function switchUrl(c) {
     const url = new URL(location.href);
     url.search = "";
@@ -1125,7 +1143,7 @@
     if (tabAt < 0 || tabAt >= tabList.length) { clearFocus(); return false; }
     const c = tabList[tabAt];
     focused = c; arrivedSaid = null;
-    target = W.front(c, standOff());
+    goTo(c);
     keys.clear();
     const org = c.org || (c.repo ? c.repo.split("/")[0] : "");
     announce(`${c.title}${org ? ", " + org : ""}. ${tabAt + 1} of ${tabList.length}. `
@@ -1280,7 +1298,7 @@
   }
   if (window.ResizeObserver) new ResizeObserver(placeHelp).observe($("card"));
   document.addEventListener("hall:card", () => requestAnimationFrame(placeHelp));
-  helpBtn.addEventListener("click", () => showHelp($("help").hidden));
+  helpBtn.addEventListener("click", () => { autoHelp = null; showHelp($("help").hidden); });
 
   /* Settings, in the "?" panel: look sensitivity, invert Y, field of view,
      head bob, reduce motion, the hum and the ghosts. Each applies at once and is kept. */
@@ -1296,7 +1314,7 @@
     document.body.classList.toggle("reduce", reducedMotion);
     if (fov !== settings.fov) {
       fov = settings.fov;
-      if (mod && layout) mod._hall_set_view(economy ? ECONOMY_AMBIENT : (layout.room.style ? layout.room.style.ambient : 0.32), fov);
+      sendView();
     }
     state.settings = Object.assign({}, settings);
   }
@@ -1349,13 +1367,20 @@
 
   // How far in front of a cabinet to stop: further on a tall, narrow
   // (portrait phone) view, so the whole cabinet stays in sight.
-  function standOff() { return canvas.clientWidth < canvas.clientHeight ? 1.9 : 1.15; }
+  function standOff() { return canvas.clientWidth < canvas.clientHeight ? 1.55 : 1.15; }
   function view() {
     return {x: me.x, y: W.EYE, z: me.z, yaw: kit.cam.yaw, pitch: kit.cam.pitch,
-      aspect: canvas.clientWidth / Math.max(canvas.clientHeight, 1), fov};
+      aspect: aspectNow(), fov: drawFov()};
   }
   function tick(t, now, dt) {
     if (!me) return;
+    // A turned phone or a resized window changes the view's shape.
+    if (sentFov !== null && Math.abs(drawFov() - sentFov) > 0.05) sendView();
+    if (autoHelp && (Math.hypot(me.x - autoHelp.x, me.z - autoHelp.z) > 0.6 || Math.abs(kit.cam.yaw - autoHelp.yaw) > 0.35)) {
+      const keep = !setPanel.hidden || $("help").contains(document.activeElement);
+      autoHelp = null;
+      if (!keep) showHelp(false);
+    }
     try { walk(t, now, dt); } finally { drawPeople(); }
   }
   function walk(t, now, dt) {
@@ -1399,6 +1424,7 @@
       turn: (has("arrowright") - has("arrowleft")) * 1.9 * sens,
       run: keys.has("shift") || stickIn.run || pad.run,
     };
+    if (input.forward || input.right) chosen = null;
     if (target && !input.forward && !input.right) {
       const dx = target.x - me.x, dz = target.z - me.z, d = Math.hypot(dx, dz);
       if (d < 0.08) {
@@ -1416,7 +1442,7 @@
       }
     }
     if (input) me = W.step(me, input, dt, world);
-    near = W.near(me, layout);
+    near = W.near(me, layout, chosen);
     stepTrailers(now);
     stepVoices(now);
     let eye = W.EYE;
@@ -1523,8 +1549,8 @@
     let best = null, bestD = 0.9;
     for (const c of layout.cabinets) { const d = Math.hypot(c.x - x, c.z - z); if (d < bestD) { bestD = d; best = c; } }
     keys.clear();
-    if (best) target = W.front(best, standOff());
-    else { const p = W.settle(x, z, world); target = {x: p.x, z: p.z}; }
+    if (best) goTo(best);
+    else { const p = W.settle(x, z, world); target = {x: p.x, z: p.z}; chosen = null; }
     state.mapTarget = best ? best.slug : "floor";
   });
 
@@ -1638,7 +1664,7 @@
     document.body.classList.toggle("lite", economy);
     if (!kit) return;
     if (economy) kit.dprCap = Math.min(kit.dprCap, ECONOMY_SCALE);
-    mod._hall_set_view(economy ? ECONOMY_AMBIENT : (layout.room.style ? layout.room.style.ambient : 0.32), fov);
+    sendView();
     setLights();
     setLods();
   }
@@ -1726,10 +1752,11 @@
         clearFocus();
         if (hit.cabinet) {
           if (near === hit.cabinet) { play(hit.cabinet); return; }
-          target = W.front(hit.cabinet, standOff());
+          goTo(hit.cabinet);
         } else if (hit.floor) {
           const p = W.resolve(hit.floor.x, hit.floor.z, world);
           target = {x: p.x, z: p.z};
+          chosen = null;
         }
       },
       // Still slow at the lowest tier: economy first, then the loader's lighter offer.
@@ -1752,10 +1779,14 @@
     kit.start();
     StrataLoader.done();
     if (touchSeen) $("stick").hidden = false;
-    if (!resuming) {
+    // The help opens by itself on a first visit only (after that, "?" has it).
+    // It goes once the visitor starts walking or looking round (tick), or
+    // after 9 s, unless they have gone into it (to the settings, say).
+    if (!resuming && StrataKit.store.get(HELPED_KEY) !== "1") {
+      StrataKit.store.set(HELPED_KEY, "1");
       showHelp(true);
-      // Unless the visitor has gone into it (to the settings, say).
-      setTimeout(() => { if (setPanel.hidden && !$("help").contains(document.activeElement)) showHelp(false); }, 9000);
+      autoHelp = {x: me.x, z: me.z, yaw: kit.cam.yaw};
+      setTimeout(() => { if (autoHelp && setPanel.hidden && !$("help").contains(document.activeElement)) showHelp(false); }, 9000);
     }
     canvas.focus({preventScroll: true});
     queuePosters();
@@ -1797,7 +1828,7 @@
     get focused() { return focused ? focused.slug : null; },
     get settings() { return Object.assign({}, settings, {reducedMotion, fov}); },
     get pad() { return state.pad || null; },
-    walkTo(slug) { const c = layout.cabinets.find((k) => k.slug === slug); if (c) target = W.front(c, standOff()); return !!c; },
+    walkTo(slug) { const c = layout.cabinets.find((k) => k.slug === slug); if (c) goTo(c); return !!c; },
     play(slug) { play(layout.cabinets.find((k) => k.slug === slug)); },
     back: closeFrame,
     howFor(slug) { const c = layout.cabinets.find((k) => k.slug === slug); return c ? canFrame(c) : null; },

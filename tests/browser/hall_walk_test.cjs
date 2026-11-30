@@ -131,6 +131,47 @@ test("behind a cabinet is not in front of it", () => {
   assert.ok(!n || n.slug !== c.slug);
 });
 
+test("standing at a cabinet's front but looking away from it does not offer it", () => {
+  for (const c of layout.cabinets) {
+    const f = W.front(c);
+    // Turned a quarter (it is now beside the visitor, out of sight) or about.
+    for (const turn of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
+      const n = W.near({x: f.x, z: f.z, yaw: f.yaw + turn}, layout);
+      assert.ok(!n || n.slug !== c.slug, `${c.slug} turned ${turn.toFixed(2)}`);
+    }
+    // Turned a little still offers it.
+    assert.strictEqual(W.near({x: f.x, z: f.z, yaw: f.yaw + 0.5}, layout).slug, c.slug);
+  }
+});
+
+test("a cabinet walked to on purpose is still offered beside the visitor, not behind", () => {
+  for (const c of layout.cabinets) {
+    const f = W.front(c);
+    // The walk there does not turn the view: it may stand a quarter turn off.
+    for (const turn of [Math.PI / 2, -Math.PI / 2]) {
+      assert.strictEqual(W.near({x: f.x, z: f.z, yaw: f.yaw + turn}, layout, c.slug).slug, c.slug, `${c.slug} ${turn}`);
+    }
+    const n = W.near({x: f.x, z: f.z, yaw: f.yaw + Math.PI}, layout, c.slug);
+    assert.ok(!n || n.slug !== c.slug, `${c.slug} behind`);
+  }
+});
+
+test("a portrait view is drawn wide enough to see across an aisle", () => {
+  const across = (vfov, aspect) => 2 * Math.atan(Math.tan(vfov * Math.PI / 360) * aspect) * 180 / Math.PI;
+  // Landscape and square views draw at the setting.
+  assert.strictEqual(W.viewFov(62, 16 / 9), 62);
+  assert.strictEqual(W.viewFov(80, 1), 80);
+  // An iPhone 13 (390x664) sees MIN_HFOV across, not ~39 degrees.
+  const phone = W.viewFov(62, 390 / 664);
+  assert.ok(Math.abs(across(phone, 390 / 664) - W.MIN_HFOV) < 0.01, String(phone));
+  // A wider setting is kept; a very tall view stops at MAX_VFOV.
+  assert.strictEqual(W.viewFov(99, 390 / 664), 99);
+  assert.strictEqual(W.viewFov(62, 0.2), W.MAX_VFOV);
+  // Nonsense in, the default out.
+  assert.strictEqual(W.viewFov(NaN, 2), W.FOV);
+  assert.strictEqual(W.viewFov(62, 0), 62);
+});
+
 test("a ray through the centre of the view from a cabinet's front picks it", () => {
   for (const c of layout.cabinets) {
     const f = W.front(c);

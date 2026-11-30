@@ -144,6 +144,16 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
       for (let tries = 0; tries < 12; tries++) {
         const r = await tapLayerOnce(layer, caption);
         if (r.ok) return r;
+        // A narrow phone view can have someone (or a cabinet) between the
+        // visitor and a walking figure for a while: after a few tries, turn
+        // to face it where it is now (the hall never turns the view itself).
+        if (tries >= 2) {
+          await page.evaluate((layer) => {
+            const d = HallPeople.dots().find((p) => p.layer === layer);
+            const me = __hall.me;
+            if (d) __hall.place(me.x, me.z, Math.atan2(me.z - d.z, me.x - d.x), 0.05);
+          }, layer);
+        }
         await page.waitForTimeout(400);
       }
       return tapLayerOnce(layer, caption);
@@ -154,10 +164,14 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
       for (const id of cands) {
         const s = await spot(layer, id);
         if (!s || s.y < 110 || s.y > h - 170 || s.d > 20) continue;
-        // Not when a person is in front of it at that point.
-        const hit = await page.evaluate(([x, y]) => __hall.kit.pickAt(x, y), [s.x, s.y]);
-        if (!hit || !hit.person || hit.person.layer !== layer) continue;
-        await tapAt(s.x, s.y);
+        // A point of its column where nobody (and no cabinet) is in front of it.
+        let at = null;
+        for (const dy of [0, -12, 12, -24, 24, -36]) {
+          const hit = await page.evaluate(([x, y]) => __hall.kit.pickAt(x, y), [s.x, s.y + dy]);
+          if (hit && hit.person && hit.person.layer === layer) { at = {x: s.x, y: s.y + dy}; break; }
+        }
+        if (!at) continue;
+        await tapAt(at.x, at.y);
         await page.waitForTimeout(600);
         const ls = await labels();
         return {id, ok: ls.includes(caption), labels: ls};
@@ -200,7 +214,10 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     check(label, "tap on the floor still walks", !!floor && walked, floor);
     await page.waitForTimeout(2500);
 
-    // 2. The map.
+    // 2. The map. A phone hides it at a cabinet (the card has the room), and
+    // the walk above can end at one: back to the door first.
+    await page.evaluate(() => { const s = HallWalk.spawn(__hall.layout); __hall.place(s.x, s.z, s.yaw, s.pitch); });
+    await page.waitForTimeout(300);
     await page.evaluate(() => { if (!__hall.map.on) document.getElementById("map-btn").click(); });
     await page.waitForTimeout(800);
     const map1 = await page.evaluate(() => __hall.state.mapPeople);
