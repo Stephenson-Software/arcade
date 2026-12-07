@@ -99,12 +99,22 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     const info = await page.evaluate(() => ({layout: __hall.layout, me: __hall.me,
       key: __hall.layout.layoutKey || HallPeople.layoutKey(__hall.layout.cabinets.map((c) => c.slug))}));
     sim.layout = info.layout; sim.key = info.key; sim.me = info.me;
-    await page.waitForFunction(() => { const s = window.__hall.state.people; return s && s.layers.presence >= 3 && s.layers.ghosts >= 1 && s.layers.replays >= 1; }, null, {timeout: 30000})
-      .catch(() => {});
     // The help opens by itself at first: closed, so the view is clear.
     await page.evaluate(() => { if (!document.getElementById("help").hidden) document.getElementById("help-btn").click(); });
     await page.waitForTimeout(1500);
-    const stats0 = await page.evaluate(() => __hall.state.people);
+    // A replay is hidden for a couple of seconds between its loops (HallReplays'
+    // GAP), so one reading of who is drawn can fall in that gap: read until all
+    // that is expected is there at once, then check that reading (or, after the
+    // time is up, whatever there is, which fails the check).
+    const settled = async (key, want) => {
+      const h = await page.waitForFunction(([key, want]) => {
+        const s = window.__hall.state[key], n = s && (s.layers || s);
+        const met = n && Object.entries(want).every(([k, [lo, hi]]) => n[k] >= lo && n[k] <= hi);
+        return met ? JSON.parse(JSON.stringify(s)) : null;
+      }, [key, want], {timeout: 30000}).catch(() => null);
+      return h ? h.jsonValue() : page.evaluate((key) => window.__hall.state[key], key);
+    };
+    const stats0 = await settled("people", {presence: [3, 1e9], ghosts: [1, 1e9], replays: [1, 1e9]});
     check(label, "presence, ghosts and a replay drawn", stats0 && stats0.layers.presence >= 3 && stats0.layers.ghosts >= 1 && stats0.layers.replays >= 1, stats0);
 
     // Where a figure is on screen (client px), mid-body, or null.
@@ -124,12 +134,20 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     const before = await labels();
     const far = await spot("presence", "sess-far");
     check(label, "far person (past 14 m) has no label untapped", far && far.d > 14 && !before.includes("Faraway Fay"), {far, before});
-    // A point of its column where nobody stands in front of it.
-    let farAt = null;
-    for (const dy of [0, -8, 8, -14, 14, -20]) {
-      const hit = far && await page.evaluate(([x, y]) => __hall.kit.pickAt(x, y), [far.x, far.y + dy]);
-      if (hit && hit.person && hit.person.id === "sess-far") { farAt = {x: far.x, y: far.y + dy}; break; }
-    }
+    // A point of its column where nobody stands in front of it. Ghosts walk
+    // about and can be in the way for a while, so this waits for a clear one.
+    const farPoint = async () => {
+      for (const until = Date.now() + 20000; ;) {
+        const at = await spot("presence", "sess-far");
+        for (const dy of [0, -8, 8, -14, 14, -20]) {
+          const hit = at && await page.evaluate(([x, y]) => __hall.kit.pickAt(x, y), [at.x, at.y + dy]);
+          if (hit && hit.person && hit.person.id === "sess-far") return {x: at.x, y: at.y + dy};
+        }
+        if (Date.now() > until) return null;
+        await page.waitForTimeout(400);
+      }
+    };
+    const farAt = await farPoint();
     check(label, "the far person can be picked", !!farAt, far);
     if (farAt) await tapAt(farAt.x, farAt.y);
     await page.waitForTimeout(700);
@@ -141,7 +159,9 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
 
     // 1b. A ghost and a replay: their anonymous captions.
     async function tapLayer(layer, caption) {
-      for (let tries = 0; tries < 12; tries++) {
+      // For longer than one loop of the replay (about 17 s): from the door a
+      // live person stands in front of it for much of its walk.
+      for (let tries = 0, until = Date.now() + 40000; Date.now() < until; tries++) {
         const r = await tapLayerOnce(layer, caption);
         if (r.ok) return r;
         // A narrow phone view can have someone (or a cabinet) between the
@@ -188,10 +208,19 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     // 1c. Hover (desktop): the caption while over a figure, a pointer cursor.
     if (!touch) {
       await page.waitForTimeout(4200);  // the tapped captions time out
-      const p = await spot("presence", "sess-far");
-      if (p) await page.mouse.move(p.x, p.y);
-      await page.waitForTimeout(400);
-      const hov = {labels: await labels(), cls: await page.evaluate(() => document.getElementById("hall").className)};
+      let hov = null;
+      for (let tries = 0; tries < 10; tries++) {
+        const p = await farPoint();
+        if (p) await page.mouse.move(p.x, p.y);
+        await page.waitForTimeout(400);
+        hov = {labels: await labels(), cls: await page.evaluate(() => document.getElementById("hall").className)};
+        // Only a reading with someone else under the mouse by now (a ghost
+        // walked in front) is taken again.
+        const hit = p && await page.evaluate(([x, y]) => __hall.kit.pickAt(x, y), [p.x, p.y]);
+        if (!p || (hit && hit.person && hit.person.id === "sess-far")) break;
+        await page.mouse.move(5, 400);
+        await page.waitForTimeout(600);
+      }
       check(label, "hover shows a far person's name and a pointer", hov.labels.includes("Faraway Fay") && /on-figure/.test(hov.cls), hov);
       await page.mouse.move(5, 400);
       await page.waitForTimeout(300);
@@ -209,8 +238,10 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
       return null;
     });
     if (floor) await tapAt(floor.x, floor.y);
-    await page.waitForTimeout(250);
-    const walked = await page.evaluate(() => __hall.state.walking || __hall.state.speed > 0);
+    // state.walking is written by the next frame, which software rendering can
+    // take more than a moment to reach.
+    const walked = await page.waitForFunction(() => __hall.state.walking || __hall.state.speed > 0, null, {timeout: 5000})
+      .then(() => true, () => false);
     check(label, "tap on the floor still walks", !!floor && walked, floor);
     await page.waitForTimeout(2500);
 
@@ -220,7 +251,7 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     await page.waitForTimeout(300);
     await page.evaluate(() => { if (!__hall.map.on) document.getElementById("map-btn").click(); });
     await page.waitForTimeout(800);
-    const map1 = await page.evaluate(() => __hall.state.mapPeople);
+    const map1 = await settled("mapPeople", {presence: [3, 1e9], ghosts: [1, 1e9], replays: [1, 1e9]});
     check(label, "map: dots for presence, ghosts and replays", map1 && map1.presence >= 3 && map1.ghosts >= 1 && map1.replays >= 1, map1);
     await page.locator("#map").screenshot({path: path.join(out, `${label}-map.png`)});
     // A live person's dot is drawn in their colour.
@@ -247,7 +278,7 @@ const NAMES = ["Ada", "Bo", "Cyrus"];
     await page.evaluate(() => { const s = document.getElementById("set-ghosts"); s.checked = false; s.dispatchEvent(new Event("change", {bubbles: true})); });
     await page.evaluate(() => document.getElementById("help-btn").click());
     await page.waitForTimeout(2000);
-    const map2 = await page.evaluate(() => __hall.state.mapPeople);
+    const map2 = await settled("mapPeople", {presence: [0, 0], ghosts: [0, 0], replays: [1, 1e9]});
     check(label, "map: settings off take presence and ghosts off", map2 && map2.presence === 0 && map2.ghosts === 0 && map2.replays >= 1, map2);
     await page.locator("#map").screenshot({path: path.join(out, `${label}-map-off.png`)});
     await page.evaluate(() => {
