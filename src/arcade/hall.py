@@ -42,6 +42,20 @@ CLIP = "https://danielstephenson.dev/trailers/{}.mp4"
 RAW = "https://raw.githubusercontent.com/{repo}/HEAD/{path}"
 # Games with no trailer poster yet: a picture from the game's own README.
 SCREEN_OVERRIDES = {
+    "belfry-bats": "docs/images/belfry-bats.png",
+    "casework": "docs/media/fp-lobby-desktop.png",
+    "cauldron": "docs/images/frog.png",
+    "forward-two": "docs/media/river.png",
+    "frozen-star": "docs/media/rooms/bridge.png",
+    "ghost-lights": "docs/images/ghost-lights.png",
+    "glomus": "docs/media/day.jpg",
+    "haunted-hayride": "docs/media/hayride.png",
+    "inkling": "assets/poster.jpg",
+    "old-town-walk": "docs/images/old-town.png",
+    "pumpkin": "docs/media/lit.png",
+    "second-helping": "docs/preview/gate.png",
+    "tapeworks": "assets/poster.jpg",
+    "tugline": "docs/run.jpg",
     "viron-strata": "docs/media/web-public.png",
 }
 
@@ -104,6 +118,13 @@ SIDE_SHADE = 0.85  # side art is the org colour times this
 FOOTPRINT = (-0.54, -0.47, 0.54, 0.72)
 SCREEN = (-0.42, 1.20, 0.42, 1.68, 0.305)  # x0, y0, x1, y1, z
 MARQ = (-0.47, 2.03, 0.47, 2.23, 0.405)
+
+# Pictures that lose the middle of a caption to the screen's 16:9: the part of
+# the picture to use instead, as (left, top, right, bottom) fractions of it.
+# Coastline's is the table alone, below both of its captions.
+SCREEN_CROPS = {
+    "coastline": (45 / 640, 90 / 400, 596 / 640, 1.0),
+}
 
 
 def poster_name(repo):

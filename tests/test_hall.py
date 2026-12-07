@@ -1,10 +1,13 @@
 import html
 import http.client
+import importlib
 import json
 import math
 import os
 import re
+import sys
 import threading
+import unittest.mock
 
 import pytest
 
@@ -1219,16 +1222,18 @@ def test_people_in_the_hall_and_opt_in_presence(running, tmp_path):
 
 
 def test_a_cabinet_with_no_poster_uses_a_fetched_trailer_still():
+    # A made-up game, so no poster for it is ever committed.
+    assert not os.path.exists(os.path.join(hall.POSTERS, "not-yet-drawn.jpg"))
     asked = []
 
     def fetched(slug, urls):
         asked.append((slug, tuple(urls)))
-        return "fetched/%s.jpg?v=1" % slug if slug == "second-helping" else None
+        return "fetched/%s.jpg?v=1" % slug if slug == "not-yet-drawn" else None
 
-    games = GAMES + [entry("second-helping", "Preponderous-Software/second-helping", 3),
+    games = GAMES + [entry("not-yet-drawn", "Preponderous-Software/not-yet-drawn", 3),
                      entry("slow-thing", "dmccoystephenson/SlowThing", 1)]
     by = {c["slug"]: c for c in hall.served_layout(games, False, fetched=fetched)["cabinets"]}
-    assert by["second-helping"]["poster"] == "fetched/second-helping.jpg?v=1"
+    assert by["not-yet-drawn"]["poster"] == "fetched/not-yet-drawn.jpg?v=1"
     # No still anywhere: no poster, and hall.js letters a title card on the screen.
     assert by["slow-thing"]["poster"] is None
     # Asked for by the repository's name in kebab case first, then the slug.
@@ -1250,13 +1255,14 @@ def test_a_cabinet_with_no_blurb_takes_its_release_notes_first_line(monkeypatch,
 
 
 def test_the_hall_serves_a_fetched_still_and_names_it_in_the_layout(running, tmp_path):
-    port = running(entries=[game("second-helping", repo="Preponderous-Software/second-helping")])
+    assert not os.path.exists(os.path.join(hall.POSTERS, "not-yet-drawn.jpg"))
+    port = running(entries=[game("not-yet-drawn", repo="Preponderous-Software/not-yet-drawn")])
     posters = tmp_path / "data" / ".remote" / "posters"
     posters.mkdir(parents=True)
-    (posters / "second-helping.jpg").write_bytes(b"\xff\xd8\xff\xe0still")
+    (posters / "not-yet-drawn.jpg").write_bytes(b"\xff\xd8\xff\xe0still")
     doc = json.loads(get(port, "/hall/layout.json")[1])
     poster = doc["cabinets"][0]["poster"]
-    assert re.match(r"^fetched/second-helping\.jpg\?v=[0-9a-f]+$", poster)
+    assert re.match(r"^fetched/not-yet-drawn\.jpg\?v=[0-9a-f]+$", poster)
     res, body = get(port, "/hall/" + poster)
     assert res.status == 200 and body == b"\xff\xd8\xff\xe0still"
     assert res.getheader("Content-Type") == "image/jpeg" and res.getheader("ETag")
@@ -1270,3 +1276,33 @@ def test_a_cabinet_carries_its_author_for_the_card():
     bySlug = {c["slug"]: c for c in doc["cabinets"]}
     assert bySlug["glomus"]["author"] == "Jon McElyea"
     assert bySlug["roam"]["author"] is None
+
+
+# --- the README picture's record (tools/make_hall_media.py) ----------------
+
+
+def test_a_failed_lookup_leaves_the_pictures_record_whole(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(os.path.join(ROOT, "tools"))
+    try:
+        import PIL  # noqa: F401
+    except ImportError:  # CI installs pytest alone; writing the record draws nothing
+        monkeypatch.setitem(sys.modules, "PIL", unittest.mock.MagicMock())
+    monkeypatch.delitem(sys.modules, "make_hall_media", raising=False)
+    make_hall_media = importlib.import_module("make_hall_media")
+
+    path = tmp_path / "arcade-hall.sources.json"
+    path.write_text("the record already there\n")
+    cabinets = [{"game": entry("roam", "Preponderous-Software/roam", 1), "source": None}]
+
+    def offline(repo):
+        raise OSError("no network")
+
+    monkeypatch.setattr(make_hall_media, "recorded_repo", offline)
+    with pytest.raises(OSError):
+        make_hall_media.write_sources(str(path), "2026-01-01T00:00:00Z", cabinets)
+    assert path.read_text() == "the record already there\n"
+
+    monkeypatch.setattr(make_hall_media, "recorded_repo", lambda repo: repo.split("/")[0])
+    make_hall_media.write_sources(str(path), "2026-01-01T00:00:00Z", cabinets)
+    written = json.loads(path.read_text())["cabinets"]
+    assert [(c["slug"], c["repo"], c["screen"]) for c in written] == [("roam", "Preponderous-Software", "title card")]
