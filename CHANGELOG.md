@@ -26,6 +26,17 @@ All notable changes to this project are documented in this file. The format is b
 - On a phone the bar over a running game reads "Back" and "Full page", each on one line, with room for
   the game's name; a narrow desktop window no longer pushes Share off the hall's bar.
 - Stools stand to one side of their cabinets, so they no longer hide the coin doors.
+- The list page on a phone: the search box's hint is no longer cut off, and "Show every game" in an
+  empty result reads as a link.
+- A tile no longer lists "Other" as a game's engine.
+- The folded "Filter and sort" line no longer repeats the search words, which stayed there after the
+  box was cleared. A theme, organisation, engine or order chosen after typing keeps the search.
+- "Continue playing" includes the game just left when the browser's Back button restores the page.
+- Each tile's "Visit its cabinet in the hall" link names its game to screen readers.
+- "What's new" no longer shows the leftovers of pictures and tables from a release's notes, or
+  GitHub's "New Contributors" list.
+
+## [0.6.14] - 2026-12-01
 
 ### Added
 
@@ -36,15 +47,55 @@ All notable changes to this project are documented in this file. The format is b
   same words: each cabinet in `layout.json` carries the list's own search text (`search`). On a phone the
   bar's Find and Sound become icons up to 480 px to make room.
 
+### Changed
+
+- The hall on a portrait phone draws a wider view (it keeps at least 66 degrees across, up to a
+  100 degree vertical field of view), so walking down an aisle shows the cabinets' screens, not only
+  their sides. Landscape screens and the Field of view setting are unchanged.
+- The hall's card and play button name only a cabinet the visitor is facing (within about 73 degrees
+  of the view), not one beside them and out of sight. A cabinet they chose to walk to (a click, a tap,
+  Tab, the map) stays offered unless they turn their back on it or walk off themselves, since the walk
+  there never turns the view.
+- The hall's help opens by itself on a first visit only (then from "?"), and closes as soon as the
+  visitor walks or looks round instead of staying 9 seconds.
+- On a phone (up to 480 px) the bar no longer shows a clipped "5.." where it names the spot; the card
+  names the cabinet.
+
+## [0.6.13] - 2026-11-24
+
+### Added
+
 - Several featured games, chosen in the registry: an optional `featured: <n>` per game in `games.yaml`
   (a whole number from 1, its place among the featured games; two games may not share one), reported
   by `/api/games` as `featured`. The hall's stage holds every featured game side by side in that order,
   widening for more than three, instead of Roam alone (which was written into `hall.py`). With none
   featured the stage stands empty.
 
+### Changed
+
+- Internal: the server's hosting policy (which game a host names, `/api/games` descriptions, upload and
+  rollback, play counting) moved out of `server.py` into `src/arcade/hosting/`, a pure core behind small
+  ports (`GameCatalog`, `VersionStore`, `PlayCounter`, `EventReporter`, `ReleaseNotes`) with the
+  production adapters wired in `hosting/service.py`. No behaviour changed: every response, status, error
+  text and log line is the same (checked old against new over 2,352 generated requests).
+
+## [0.6.12] - 2026-11-20
+
+Documentation only: `/random`, the `/hall` redirect, the walk rate limit's client cap and the upload's
+store-failure status were documented (#98, #100).
+
+## [0.6.11] - 2026-11-15
+
+### Added
+
 - `GET /api/games/<slug>/bundle` on the API host: a game's live version as a `.tar`, as it was uploaded
   (less arcade's stamp files and the `.gz` siblings it wrote), so a game can be kept and played offline.
   Public and cross-origin like `/api/games`, and not counted as a play.
+
+## [0.6.10] - 2026-11-09
+
+### Added
+
 - Finding a game on the list page, all of it working without script: a search box (`/?q=cat`, a GET
   form the server answers; with script the list narrows as you type) over title, slug, theme tags and
   engine, which `/api/games` and the hall (`/hall/?q=`) take too; *Random game*, a link to the new
@@ -71,6 +122,53 @@ All notable changes to this project are documented in this file. The format is b
 - `tools/hall_dev_server.py --remote on` looks things up as production does, and names each game's
   placeholder version like its live one.
 
+### Changed
+
+- A play is counted at most once per visitor per game per UTC day: reloads, second tabs and later
+  visits the same day no longer add to `plays`, `.plays-daily` or the `page-served` trace event. Whether
+  a visitor has played a game today is a keyed hash in memory (HMAC-SHA256 of the client address, the
+  last `X-Forwarded-For` hop, with the User-Agent and slug, under a random key replaced with every hash
+  at midnight UTC; at most 100,000 a day), never written or reported (`src/arcade/visits.py`). Counts
+  already kept are unchanged.
+- A User-Agent containing `arcade-watch` (the nightly health check's marker, on every profile, its
+  iPhone one included) is never a play.
+
+### Fixed
+
+- The hall's bar no longer runs off a 320 px screen when the "Visible as" pill shows: under 390 px,
+  *All games* and *Sound* become their icons (named by `aria-label`), and the line saying where you are
+  gives up its letters.
+- On a phone, the heart on a cabinet's card can be tapped with the help panel open: the card stays (in
+  a shorter form) and the help opens under it, instead of the help hiding the card.
+
+## [0.6.9] - 2026-11-07
+
+### Fixed
+
+- Malformed requests get their documented 4xx instead of a hang or a dropped connection. A negative
+  `Content-Length` no longer skips the size cap and waits for the client to hang up: it counts as
+  absent (**411** from `PUT .../versions/<version>` and `POST /api/walks`, **400** from
+  `POST .../current`). A `Content-Length` that is there but unusable now always closes the connection,
+  since the end of the body is unknown. A JSON body nested too deeply to parse (`POST /api/walks`,
+  `POST .../current`) and a walk's coordinate too large for a float get a **400**.
+- A damaged upload gets a **400** saying so instead of a dropped connection. Only the opening of the
+  archive was guarded, and only partly: damage found further in (a bad checksum, a cut-off or corrupt
+  compressed stream, an encrypted or unsupported zip member), and some kinds found while opening it or
+  the `game.zip` inside it, stopped the handler with no response. Nothing was written in these cases.
+- A `game.zip` with one of tak's four assets damaged is refused with a **400** (or a **413** if the
+  four unpack past the size cap) instead of going live. Only the zip's list of names was checked, so
+  such an upload got a **201** and `GET /tak/<asset>` then dropped the connection for players. A stored
+  `game.zip` that cannot be read, as in a version uploaded before this check, now gets `/tak/`'s **404**
+  with the isolation headers.
+
+## [0.6.8] - 2026-11-04
+
+Documentation only: the README and the server's docstring were brought back in line with the code (#75).
+
+## [0.6.7] - 2026-11-01
+
+### Added
+
 - Ghosts of recent visitors in the hall (RFC 0030 §2). arcade now also counts plays per UTC day
   (`<slug>/.plays-daily`, dates and counts only, the last 35 days, written atomically beside the
   unchanged all-time `plays`), and `GET /api/activity` publishes only a 0–4 level per game from the
@@ -88,7 +186,6 @@ All notable changes to this project are documented in this file. The format is b
   only when there are at least 10 walks; `/hall/?replay=today`) plays a sample back as grey figures
   through `HallPeople`, re-anchored to each cabinet by slug when the cabinets have moved since.
   `layout.json` gains `layoutKey`, a hash of the cabinets' order. See the README's privacy notes.
-
 - Filter mode. The registry takes optional `tags:` (theme tags, a flow list, parsed strictly) and
   `engine:` (`strata`, `tak`, `sdl` or `other`; a tak game is always `tak`, a static game defaults to
   `other`), and `/api/games` reports `tags`, `org` (from `repo`) and `engine`. The landing page has
@@ -97,27 +194,22 @@ All notable changes to this project are documented in this file. The format is b
   `/halloween` is the Halloween list in the hall season's colours. The hall takes the same query
   (`/hall/?tag=halloween`, with `?at=` too): matching cabinets stay lit and the rest go dark, with
   nothing moved. `/api/games` filters by the same query. `src/arcade/filters.py` holds the matching.
-
 - "Share this spot" in the hall's bar: copies a link to where the visitor stands (with a short note to say
   so), or opens the share sheet on a phone (Web Share API). At a cabinet the link is `/hall/?at=<slug>`,
   elsewhere `/hall/#p=<place>`. On a phone the bar's controls are a little tighter so none wraps.
-
 - The landing page links each deployed game to its cabinet in the hall ("Visit its cabinet in the hall",
   `/hall/?at=<slug>`), under the link to the game itself.
-
 - Link previews for the hall: `/hall/` names a 1200x630 card (`og:image`, `twitter:image`) of the arcade
   floor seen from the door, and `/hall/?at=<slug>` names that game's own card (its cabinet, poster on the
   screen) with its title and blurb. The cards are rendered with Strata by `tools/make_hall_cards.py` from
   the hall's own layout and posters, committed under `src/arcade/hall_assets/cards/`, and served at
   `/hall/cards/<name>.jpg`; a game with no card yet unfurls with the hall's.
-
 - The walkable hall at `https://play.<base>/hall/`: the README's arcade hall, live in the browser on
   Strata's web kit. Walk with WASD/arrows and mouse look, or a stick and tap-to-walk on a phone; walk up
   to a cabinet and press E (or tap) to play. Games open in a frame over the hall with "Back to the hall"
   (`ARCADE_HALL_EMBED=on`; the hall serves itself isolated or not to match each game) or as their own page
   (the default), and the visitor's place is kept. `GET /hall/layout.json` serves the layout, which
   `src/arcade/hall.py` now shares with `tools/make_hall_media.py`. The landing page links to it.
-
 - Pre-compressed files: every compressible file in an upload (`application/wasm`, HTML, JavaScript,
   CSS, plain text, JSON, web manifests, SVG; 1 KiB or more) gets a `<name>.gz` sibling at gzip level
   9, and a bundle's own `<name>.br` / `<name>.gz` are used as shipped. A request is answered from
@@ -125,7 +217,6 @@ All notable changes to this project are documented in this file. The format is b
   per-variant `ETag`, so a compressing proxy in front no longer compresses multi-MB `.wasm` on every
   response. Versions stored before this are backfilled lazily, one file at a time in a background
   thread, the first time each file is requested.
-
 - The hall's cabinets are real arcade cabinets (`src/arcade/hall_model.py`, shared by the page and the
   README picture): bevelled side panels with a T-molding edge in the organisation's colour, a sloped
   control deck, a coin door with glowing coin slots, a bevelled bezel and a speaker grille. Each side
@@ -138,41 +229,28 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The hall on a portrait phone draws a wider view (it keeps at least 66 degrees across, up to a
-  100 degree vertical field of view), so walking down an aisle shows the cabinets' screens, not only
-  their sides. Landscape screens and the Field of view setting are unchanged.
-- The hall's card and play button name only a cabinet the visitor is facing (within about 73 degrees
-  of the view), not one beside them and out of sight. A cabinet they chose to walk to (a click, a tap,
-  Tab, the map) stays offered unless they turn their back on it or walk off themselves, since the walk
-  there never turns the view.
-- The hall's help opens by itself on a first visit only (then from "?"), and closes as soon as the
-  visitor walks or looks round instead of staying 9 seconds.
-- On a phone (up to 480 px) the bar no longer shows a clipped "5.." where it names the spot; the card
-  names the cabinet.
-
-- Internal: the server's hosting policy (which game a host names, `/api/games` descriptions, upload and
-  rollback, play counting) moved out of `server.py` into `src/arcade/hosting/`, a pure core behind small
-  ports (`GameCatalog`, `VersionStore`, `PlayCounter`, `EventReporter`, `ReleaseNotes`) with the
-  production adapters wired in `hosting/service.py`. No behaviour changed: every response, status, error
-  text and log line is the same (checked old against new over 2,352 generated requests).
-- A play is counted at most once per visitor per game per UTC day: reloads, second tabs and later
-  visits the same day no longer add to `plays`, `.plays-daily` or the `page-served` trace event. Whether
-  a visitor has played a game today is a keyed hash in memory (HMAC-SHA256 of the client address, the
-  last `X-Forwarded-For` hop, with the User-Agent and slug, under a random key replaced with every hash
-  at midnight UTC; at most 100,000 a day), never written or reported (`src/arcade/visits.py`). Counts
-  already kept are unchanged.
-- A User-Agent containing `arcade-watch` (the nightly health check's marker, on every profile, its
-  iPhone one included) is never a play.
-
 - The list page puts the games first: Filter and sort is folded into one line (a closed `<details>`)
   that names what is applied ("Halloween, Most played"), with Clear filters beside it, so a filtered
   link such as `/?tag=halloween` opens on the games rather than on rows of chips.
-
 - The Hall of Fame board reads every board's #1 from arcade-social's `GET /v1/boards/top` in one request,
   instead of one request per game and one per board (about 36 per tab every ten minutes). Against an
   arcade-social without that route it falls back to the per-game reads.
 - Files are streamed in 64 KiB chunks instead of being read whole into memory for each response.
   Ten parallel downloads of an 18 MB file peaked at 180 MB RSS before and 25 MB after.
+
+### Fixed
+
+- The tick on the chosen filter chip and order showed as stray characters ("¹3 A–Z"): the CSS escape
+  `"\2713"` sat in a plain Python string, which read it as an octal escape. It is now escaped for CSS.
+- `--help` for `routers`, `hosts` and `check-registry` now describes the registry argument and
+  `--domain` (naming its default, `play.danielstephenson.dev`) instead of listing them bare.
+- `GET /api/activity` sends one response. It used to send a stray `404 not found` straight after
+  the levels, so the next request on the same kept-alive connection got that 404 instead of its
+  own answer.
+
+## [0.6.6] - 2026-10-28
+
+### Changed
 
 - The share-preview image, `src/arcade/og.png`, is redrawn as a 3D scene: rows of arcade cabinets
   on a checkered floor at night, each screen glowing a different colour, rendered with
@@ -181,49 +259,22 @@ All notable changes to this project are documented in this file. The format is b
   community-site-kit's `tools/og-card` as a 256-colour PNG (61 KB, under the 150 KB the tests
   allow) and is pre-rendered, so nothing 3D runs on the landing page.
 
+## [0.6.5] - 2026-10-24
+
+Tests and documentation only; no behaviour changed (#19 to #25).
+
+## [0.6.4] - 2026-10-17
+
+Documentation only: the README and `examples/games.yaml` now show registry keys, status codes and
+settings the source already had (#14).
+
+## [0.6.3] - 2026-10-13
+
 ### Fixed
-
-- The hall's bar no longer runs off a 320 px screen when the "Visible as" pill shows: under 390 px,
-  *All games* and *Sound* become their icons (named by `aria-label`), and the line saying where you are
-  gives up its letters.
-- On a phone, the heart on a cabinet's card can be tapped with the help panel open: the card stays (in
-  a shorter form) and the help opens under it, instead of the help hiding the card.
-
-- The tick on the chosen filter chip and order showed as stray characters ("¹3 A–Z"): the CSS escape
-  `"\2713"` sat in a plain Python string, which read it as an octal escape. It is now escaped for CSS.
 
 - A registry file that does not exist or cannot be read is reported by `routers`, `hosts`,
   `check-registry` and `serve` as one `arcade: <message>` line on stderr (exit status 1, as before)
   instead of a Python traceback, the same way an invalid registry already was.
-- `--help` for `routers`, `hosts` and `check-registry` now describes the registry argument and
-  `--domain` (naming its default, `play.danielstephenson.dev`) instead of listing them bare.
-- `GET /api/activity` sends one response. It used to send a stray `404 not found` straight after
-  the levels, so the next request on the same kept-alive connection got that 404 instead of its
-  own answer.
-- Malformed requests get their documented 4xx instead of a hang or a dropped connection. A negative
-  `Content-Length` no longer skips the size cap and waits for the client to hang up: it counts as
-  absent (**411** from `PUT .../versions/<version>` and `POST /api/walks`, **400** from
-  `POST .../current`). A `Content-Length` that is there but unusable now always closes the connection,
-  since the end of the body is unknown. A JSON body nested too deeply to parse (`POST /api/walks`,
-  `POST .../current`) and a walk's coordinate too large for a float get a **400**.
-- A damaged upload gets a **400** saying so instead of a dropped connection. Only the opening of the
-  archive was guarded, and only partly: damage found further in (a bad checksum, a cut-off or corrupt
-  compressed stream, an encrypted or unsupported zip member), and some kinds found while opening it or
-  the `game.zip` inside it, stopped the handler with no response. Nothing was written in these cases.
-- A `game.zip` with one of tak's four assets damaged is refused with a **400** (or a **413** if the
-  four unpack past the size cap) instead of going live. Only the zip's list of names was checked, so
-  such an upload got a **201** and `GET /tak/<asset>` then dropped the connection for players. A stored
-  `game.zip` that cannot be read, as in a version uploaded before this check, now gets `/tak/`'s **404**
-  with the isolation headers.
-- The list page on a phone: the search box's hint is no longer cut off, and "Show every game" in an
-  empty result reads as a link.
-- A tile no longer lists "Other" as a game's engine.
-- The folded "Filter and sort" line no longer repeats the search words, which stayed there after the
-  box was cleared. A theme, organisation, engine or order chosen after typing keeps the search.
-- "Continue playing" includes the game just left when the browser's Back button restores the page.
-- Each tile's "Visit its cabinet in the hall" link names its game to screen readers.
-- "What's new" no longer shows the leftovers of pictures and tables from a release's notes, or
-  GitHub's "New Contributors" list.
 
 ## [0.6.2] - 2026-10-06
 
