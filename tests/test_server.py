@@ -998,3 +998,42 @@ def test_a_refused_post_does_not_poison_the_next_request_on_a_kept_alive_connect
         after.read()
         assert after.status == 200, (host, method, after.status)
         connection.close()
+
+
+BROWSER_ACCEPT = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+
+@pytest.mark.parametrize(
+    "host, path, says",
+    [
+        (API, "/nope", b"There is no page at this address."),
+        ("nothing." + DOMAIN, "/", b"No game is served at this address."),
+        ("overwinter." + DOMAIN, "/", b"has not been deployed yet."),
+    ],
+)
+def test_a_browser_gets_a_page_with_a_way_back_for_a_missing_address(arcade, host, path, says):
+    response, data = request(arcade, "GET", host, path, headers=BROWSER_ACCEPT)
+    assert response.status == 404
+    assert response.getheader("Content-Type") == "text/html; charset=utf-8"
+    assert response.getheader("Content-Security-Policy").startswith("default-src 'none'")
+    assert says in data and b"See every game" in data
+    assert (b'href="/"' if host == API else b'href="https://%s/"' % DOMAIN.encode()) in data
+
+
+def test_scripts_and_the_api_keep_their_plain_404s(arcade):
+    for path, headers in (("/nope", {}), ("/api/nope", BROWSER_ACCEPT)):
+        response, data = request(arcade, "GET", API, path, headers=headers)
+        assert response.status == 404
+        assert json.loads(data.decode("utf-8")) == {"error": "not found"}
+    response, data = request(arcade, "GET", "nothing." + DOMAIN, "/", headers={"Accept": "*/*"})
+    assert (response.status, data) == (404, b"No game is served at this address.\n")
+
+
+def test_an_unwritable_data_volume_is_503(arcade, monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(arcade.store, "add", broken)
+    response, data = upload(arcade)
+    assert response.status == 503
+    assert b"read-only" not in data

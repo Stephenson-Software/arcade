@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A browser that reaches an address with nothing on it (an unknown page on the list's host, a host with
+  no game, a game not deployed yet, a missing page of a game) gets a small page that says so and links
+  back to every game, instead of a line of JSON or plain text. The statuses are unchanged, and scripts,
+  asset loads and `/api/` still get what they did.
+- The list page has a tab icon.
+- An upload that cannot be written to the data volume is answered 503, not 400, and the server's
+  paths are no longer in the body (#99).
+- A pre-compressed file asked for by its own name (`game.wasm.gz`) is typed `application/gzip`
+  (`.br`: `application/octet-stream`) instead of as what is inside it (#85).
+
 ### Added
 
 - "Find a game" in the hall: the bar's magnifier (or F, /, or Y on a controller) opens a panel with a
