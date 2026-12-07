@@ -173,9 +173,12 @@ def test_every_deployed_game_links_to_its_cabinet_in_the_hall():
         lambda slug: slug == "rps",
     ).decode("utf-8")
     # Same host, so the hall opens in front of that cabinet (and unfurls with its card).
-    assert '<a class="cab" href="/hall/?at=rps">Visit its cabinet in the hall &rarr;</a></li>' in page
+    assert '<a class="cab" href="/hall/?at=rps">Visit its cabinet in the hall &rarr;<span class="sr-only"> (RPS)</span></a></li>' in page
     # A game not deployed yet has nothing to play at its cabinet.
     assert "?at=soon" not in page
+    # An engine of "Other" is not a fact a player can use, so no tile says it.
+    assert "Other</span>" not in page
+    assert 'placeholder="Search games"' in page
 
 
 def test_cabinet_links_quote_the_slug():

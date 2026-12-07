@@ -442,3 +442,13 @@ def test_first_sentence_is_none_when_nothing_qualifies():
 def test_a_long_first_sentence_is_cut_at_a_word():
     sentence = remote.first_sentence("word " * 50)
     assert len(sentence) <= 140 and sentence.endswith("word…")
+
+
+def test_release_text_leaves_out_pictures_tables_and_the_headings_they_empty():
+    body = (
+        "![The bridge of the ship](https://example.com/a.png)\n\nA polish release.\n\n"
+        "## Download\n\n| Download | How to play |\n| --- | --- |\n| x.zip | Unzip. |\n\n"
+        '## Changes\n\n<img src="b.png" width="600">\n\n### Visuals\n- Brighter [![badge](b.svg)](https://x)\n\n'
+        "## New Contributors\n* @someone made their first contribution\n"
+    )
+    assert remote.release_text(body) == "A polish release.\n\nChanges\n\nVisuals\n• Brighter"

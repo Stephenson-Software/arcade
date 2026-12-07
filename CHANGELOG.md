@@ -193,6 +193,15 @@ All notable changes to this project are documented in this file. The format is b
   such an upload got a **201** and `GET /tak/<asset>` then dropped the connection for players. A stored
   `game.zip` that cannot be read, as in a version uploaded before this check, now gets `/tak/`'s **404**
   with the isolation headers.
+- The list page on a phone: the search box's hint is no longer cut off, and "Show every game" in an
+  empty result reads as a link.
+- A tile no longer lists "Other" as a game's engine.
+- The folded "Filter and sort" line no longer repeats the search words, which stayed there after the
+  box was cleared. A theme, organisation, engine or order chosen after typing keeps the search.
+- "Continue playing" includes the game just left when the browser's Back button restores the page.
+- Each tile's "Visit its cabinet in the hall" link names its game to screen readers.
+- "What's new" no longer shows the leftovers of pictures and tables from a release's notes, or
+  GitHub's "New Contributors" list.
 
 ## [0.6.2] - 2026-10-06
 

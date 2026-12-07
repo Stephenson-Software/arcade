@@ -190,8 +190,9 @@ Finding a game, all of it working without script:
 - **What's new.** A deployed game whose current version is a release (`0.4.0+g1a2b3c4` is `0.4.0`; a
   `-SNAPSHOT` or untagged build is not) shows *What's new in 0.4.0*, folded, with the start of that
   GitHub release's notes and a link to them ([Looked up elsewhere](#looked-up-elsewhere)).
-- **New.** A game added in the last 14 days carries a *New* badge. Set
-`ARCADE_LANDING_MODE=redirect` to answer `/` with the old 302 to `ARCADE_LANDING_URL` instead.
+- **New.** A game added in the last 14 days carries a *New* badge.
+
+Set `ARCADE_LANDING_MODE=redirect` to answer `/` with the old 302 to `ARCADE_LANDING_URL` instead.
 
 ### Filters
 
