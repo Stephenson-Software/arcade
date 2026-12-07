@@ -2,7 +2,7 @@
 
 [![A bright 3D arcade floor seen from a corner by the door: islands of back-to-back cabinets on a patterned arcade carpet (neon squiggles, rings and triangles) under framed light panels in a tiled ceiling, one cabinet per game on play.danielstephenson.dev, with red stools tucked under some of them and a change and prize counter by the entrance. Each screen shows that game's own picture and each marquee its title; each cabinet has a sloped control deck, a coin door with glowing coin slots, a speaker grille, side art made from its poster and a T-molding edge in violet, teal or orange by GitHub organisation. Roam stands alone on a raised stage at the back wall under a FEATURED sign. Rendered with Strata 0.7.0.](docs/media/arcade-hall.png)](docs/media/arcade-hall.gif)
 
-*Every game arcade serves, as a cabinet in one hall: the screen is the game's own poster image (Familiar, with no poster yet, gets a title card) and the marquee its title, the islands nearest the door have the most plays, and Roam has the stage at the back. Drawn with [Strata](https://github.com/Preponderous-Software/strata) 0.7.0 by [`tools/make_hall_media.py`](tools/make_hall_media.py) from the public registry; click for a walk from the door towards the stage. [`arcade-hall.sources.json`](docs/media/arcade-hall.sources.json) lists which image is on which screen.*
+*Every game arcade served on 2026-10-30 (34 of them), as a cabinet in one hall: the screen is the game's own poster image (Familiar, with no poster yet, gets a title card) and the marquee its title, the islands nearest the door have the most plays, and Roam has the stage at the back. The hall has changed since: it has more cabinets, the stage holds every featured game, and the stools stand to one side. Drawn with [Strata](https://github.com/Preponderous-Software/strata) 0.7.0 by [`tools/make_hall_media.py`](tools/make_hall_media.py) from the public registry; click for a walk from the door towards the stage. [`arcade-hall.sources.json`](docs/media/arcade-hall.sources.json) lists which image is on which screen.*
 
 **[Walk the hall](https://play.danielstephenson.dev/hall/)**: the same hall in the browser, in real time. Walk
 up to a cabinet and play its game (see [The hall](#the-hall)).
@@ -222,11 +222,11 @@ into the hall with only the Halloween cabinets lit.
 
 ## The hall
 
-![The walkable hall in a desktop browser, from just inside the door: the first island's cabinets either side of the centre walkway, which leads to Roam on its stage under the FEATURED sign.](docs/media/hall-walk-desktop.png)
+![The walkable hall in a desktop browser, from just inside the door: the first island's cabinets either side of the centre walkway, which leads to the featured games on their stage under the FEATURED sign.](docs/media/hall-walk-desktop.png)
 
-<img src="docs/media/hall-walk-iphone.png" width="260" alt="The hall on an iPhone, from the door: the centre walkway to the stage, with the walking stick bottom left."> <img src="docs/media/hall-walk-desktop-cabinet.png" width="480" alt="Mid-floor on a desktop, at a cabinet beside the stage: the prompt reads E Play and the game's name.">
+<img src="docs/media/hall-walk-iphone.png" width="260" alt="The hall on an iPhone at the env-lib-cpp cabinet: its card at the top, the walking stick bottom left and the Tap to play button bottom right."> <img src="docs/media/hall-walk-desktop-cabinet.png" width="480" alt="On a desktop, at Roam's cabinet on the featured stage: its card (organisation, one line about it, plays, likes and achievements) and a prompt reading E Play Roam.">
 
-![Walking up to the env-lib-cpp cabinet in the hall: its card appears (organisation, one line about it, 375 plays), E is pressed, the camera eases square-on to the cabinet's screen, the game fades in over it, and Back reverses the move to the same spot.](docs/media/hall-play.gif)
+![Walking up to the env-lib-cpp cabinet in the hall: its card appears (organisation, one line about it, 667 plays), E is pressed, the camera eases square-on to the cabinet's screen, the game fades in over it, and Back reverses the move to the same spot.](docs/media/hall-play.gif)
 
 `https://play.<base>/hall/` is the README picture made walkable, drawn live by
 [Strata](https://github.com/Preponderous-Software/strata)'s web kit. It is opt-in: the landing page and

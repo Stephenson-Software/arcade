@@ -4,10 +4,13 @@
 //
 // <hall url>: tools/hall_dev_server.py --embed on. Writes, in <out dir>:
 //   hall-walk-desktop.png      1280x720, looking down the aisle
+//   hall-walk-desktop-cabinet.png  1280x720, at STAGE_GAME's cabinet on the featured stage
 //   hall-walk-iphone.png       iPhone 13: the stick and "Tap to play" at a cabinet (after a real tap-to-walk)
 //   hall-walk-iphone-play.png  iPhone 13: the game in its frame, "Back to the hall" above it
 //   frames/NNN.png             a walk up to a cabinet, E, the game, and back (drive mode; make a GIF of them)
 //   perf.json                  ms/frame per quality tier, desktop and iPhone
+// Every context's User-Agent carries "arcade-watch", so no capture counts as a play.
+// The README's copies are these, reduced to 256 colours (the iPhone one to 585 px wide).
 // The live games refuse to be framed by anything but danielstephenson.dev
 // until the gateway allows play.<base>; frame-ancestors is widened on the way
 // in, as in hall_play_check.cjs.
@@ -16,6 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const GAME = process.env.HALL_GAME || "env-lib-cpp";
+const STAGE_GAME = process.env.HALL_STAGE_GAME || "roam";
 
 (async () => {
   const [hallUrl, out] = process.argv.slice(2);
@@ -53,10 +57,17 @@ const GAME = process.env.HALL_GAME || "env-lib-cpp";
   }
 
   // ---- desktop
-  const desk = await b.newContext({viewport: {width: 1280, height: 720}});
+  const desk = await b.newContext({viewport: {width: 1280, height: 720},
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/120 arcade-watch"});
   await widen(desk);
   const p = await desk.newPage();
   for (const q of [2, 1, 0]) await measure(p, q, `desktop-1280x720-q${q}`);
+
+  await p.goto(`${hallUrl}?quality=2&at=${STAGE_GAME}`, {waitUntil: "commit"});
+  await settle(p);
+  await p.waitForTimeout(8000);
+  await hideHelp(p);
+  await p.screenshot({path: path.join(out, "hall-walk-desktop-cabinet.png")});
 
   await p.goto(`${hallUrl}?drive=1&quality=2`, {waitUntil: "commit"});
   await p.waitForFunction(() => window.__hall && __hall.kit, null, {timeout: 120000});
@@ -81,19 +92,36 @@ const GAME = process.env.HALL_GAME || "env-lib-cpp";
   for (let i = 0; i < 8; i++) { t += 1 / 15; await p.evaluate((tt) => __hall.kit.drive(tt), t); }
   for (let i = 0; i < 8; i++) await shot();
   await p.keyboard.press("e");
+  // In drive mode the ease into the game only moves when a frame is driven.
+  for (let i = 0; i < 60; i++) {
+    t += 1 / 15;
+    await p.evaluate((tt) => __hall.kit.drive(tt), t);
+    if (i % 3 === 0 && i < 18) await shot();
+    if (await p.evaluate((g) => __hall.playing === g, GAME)) break;
+    await p.waitForTimeout(60);
+  }
   await p.waitForFunction((g) => __hall.playing === g, GAME, {timeout: 30000});
   await p.waitForTimeout(15000);
   for (let i = 0; i < 14; i++) { await shot(); await p.waitForTimeout(400); }
   await p.click("#back", {force: true});
-  await p.evaluate((tt) => __hall.kit.drive(tt), t + 0.1);
-  for (let i = 0; i < 8; i++) await shot();
+  for (let i = 0; i < 24; i++) {
+    t += 1 / 15;
+    await p.evaluate((tt) => __hall.kit.drive(tt), t);
+    if (i % 4 === 3) await shot();
+    await p.waitForTimeout(60);
+  }
+  for (let i = 0; i < 4; i++) await shot();
   await desk.close();
 
   // ---- iPhone 13: a real tap to walk, then a real tap to play
-  const phone = await b.newContext(Object.assign({}, devices["iPhone 13"]));
+  const phone = await b.newContext(Object.assign({}, devices["iPhone 13"],
+    {userAgent: devices["iPhone 13"].userAgent + " arcade-watch"}));
   await widen(phone);
-  const m = await phone.newPage();
+  let m = await phone.newPage();
   for (const q of [1, 0]) await measure(m, q, `iphone13-q${q}`);
+  // A new tab: the measuring walk's place is kept per tab, and GAME must be in view from the door.
+  await m.close();
+  m = await phone.newPage();
   await m.goto(`${hallUrl}?quality=1`, {waitUntil: "commit"});
   await settle(m);
   await hideHelp(m);
