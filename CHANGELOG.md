@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The README's picture of the hall was drawn again from the live registry (54 games), and the walkable
+  hall has posters and side art for the games that had none committed. A game with no trailer poster
+  takes a picture from its own README; Coastline's screen is cropped below its captions.
+- `arcade-hall.sources.json` records a repository that is not public by its owner alone, and a failed
+  lookup while writing it leaves the file already there whole.
+
 ### Fixed
 
 - A browser that reaches an address with nothing on it (an unknown page on the list's host, a host with

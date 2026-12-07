@@ -1,6 +1,6 @@
 {
   "registry": "https://play.danielstephenson.dev/api/games",
-  "read_at": "2026-10-30T04:21:48Z",
+  "read_at": "2026-12-07T05:03:01Z",
   "strata": "0.7.0",
   "order": "featured games first (on the stage, in their registry order), then by plays at read_at, most first (nearest the door)",
   "cabinets": [
@@ -8,240 +8,382 @@
       "slug": "roam",
       "title": "Roam",
       "repo": "Preponderous-Software/roam",
-      "plays": 226,
+      "plays": 420,
       "featured": 1,
       "screen": "https://danielstephenson.dev/trailers/roam.jpg"
-    },
-    {
-      "slug": "env-lib-cpp",
-      "title": "env-lib-cpp",
-      "repo": "Preponderous-Software/env-lib-cpp",
-      "plays": 387,
-      "screen": "https://danielstephenson.dev/trailers/env-lib-cpp.jpg"
-    },
-    {
-      "slug": "tidewater",
-      "title": "Tidewater",
-      "repo": "Stephenson-Software/Tidewater",
-      "plays": 297,
-      "screen": "https://danielstephenson.dev/trailers/tidewater.jpg"
-    },
-    {
-      "slug": "fishe",
-      "title": "FishE",
-      "repo": "Stephenson-Software/FishE",
-      "plays": 263,
-      "screen": "https://danielstephenson.dev/trailers/fishe.jpg"
     },
     {
       "slug": "beyond-nations",
       "title": "Beyond Nations",
       "repo": "Preponderous-Software/beyond-nations",
-      "plays": 234,
+      "plays": 578,
+      "featured": 2,
       "screen": "https://danielstephenson.dev/trailers/beyond-nations.jpg"
     },
     {
-      "slug": "apex",
-      "title": "Apex",
-      "repo": "Preponderous-Software/apex",
-      "plays": 223,
-      "screen": "https://danielstephenson.dev/trailers/apex.jpg"
+      "slug": "frozen-star",
+      "title": "Frozen Star",
+      "repo": "Preponderous-Software/frozen-star",
+      "plays": 186,
+      "featured": 3,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/frozen-star/HEAD/docs/media/rooms/bridge.png"
+    },
+    {
+      "slug": "tidewater",
+      "title": "Tidewater",
+      "repo": "Stephenson-Software/Tidewater",
+      "plays": 720,
+      "screen": "https://danielstephenson.dev/trailers/tidewater.jpg"
+    },
+    {
+      "slug": "env-lib-cpp",
+      "title": "env-lib-cpp",
+      "repo": "Preponderous-Software/env-lib-cpp",
+      "plays": 667,
+      "screen": "https://danielstephenson.dev/trailers/env-lib-cpp.jpg"
+    },
+    {
+      "slug": "fishe",
+      "title": "FishE",
+      "repo": "Stephenson-Software/FishE",
+      "plays": 621,
+      "screen": "https://danielstephenson.dev/trailers/fishe.jpg"
     },
     {
       "slug": "overwinter",
       "title": "Overwinter",
       "repo": "Stephenson-Software/Overwinter",
-      "plays": 207,
+      "plays": 551,
       "screen": "https://danielstephenson.dev/trailers/overwinter.jpg"
-    },
-    {
-      "slug": "orrery",
-      "title": "Orrery",
-      "repo": "Preponderous-Software/orrery",
-      "plays": 187,
-      "screen": "https://danielstephenson.dev/trailers/orrery.jpg"
-    },
-    {
-      "slug": "frog-hopper",
-      "title": "Frog Hopper",
-      "repo": "Stephenson-Software/Frog-Hopper-2D",
-      "plays": 160,
-      "screen": "https://danielstephenson.dev/trailers/frog-hopper-2d.jpg"
     },
     {
       "slug": "atman",
       "title": "Atman",
       "repo": "Preponderous-Software/atman",
-      "plays": 157,
+      "plays": 477,
       "screen": "https://danielstephenson.dev/trailers/atman.jpg"
     },
     {
-      "slug": "kindling",
-      "title": "Kindling",
-      "repo": "Preponderous-Software/kindling",
-      "plays": 151,
-      "screen": "https://danielstephenson.dev/trailers/kindling.jpg"
+      "slug": "apex",
+      "title": "Apex",
+      "repo": "Preponderous-Software/apex",
+      "plays": 438,
+      "screen": "https://danielstephenson.dev/trailers/apex.jpg"
     },
     {
-      "slug": "cave",
-      "title": "Cave",
-      "repo": "Stephenson-Software/Cave-Console-Game",
-      "plays": 150,
-      "screen": "https://danielstephenson.dev/trailers/cave-console-game.jpg"
-    },
-    {
-      "slug": "ophidian",
-      "title": "Ophidian",
-      "repo": "Preponderous-Software/ophidian",
-      "plays": 150,
-      "screen": "https://danielstephenson.dev/trailers/ophidian.jpg"
-    },
-    {
-      "slug": "night-ferry",
-      "title": "Night Ferry",
-      "repo": "Stephenson-Software/Night-Ferry",
-      "plays": 140,
-      "screen": "https://danielstephenson.dev/trailers/night-ferry.jpg"
-    },
-    {
-      "slug": "dice",
-      "title": "Simple Dice Throw",
-      "repo": "Stephenson-Software/simpleDiceThrow",
-      "plays": 131,
-      "screen": "https://danielstephenson.dev/trailers/simple-dice-throw.jpg"
-    },
-    {
-      "slug": "steading",
-      "title": "steading",
-      "repo": "Preponderous-Software/steading",
-      "plays": 131,
-      "screen": "https://danielstephenson.dev/trailers/steading.jpg"
-    },
-    {
-      "slug": "microbiome",
-      "title": "Microbiome",
-      "repo": "Preponderous-Software/microbiome",
-      "plays": 128,
-      "screen": "https://danielstephenson.dev/trailers/microbiome.jpg"
-    },
-    {
-      "slug": "rock-paper-scissors",
-      "title": "Rock Paper Scissors",
-      "repo": "Stephenson-Software/Rock-Paper-Scissors-2D",
-      "plays": 127,
-      "screen": "https://danielstephenson.dev/trailers/rock-paper-scissors-2d.jpg"
-    },
-    {
-      "slug": "replay-player",
-      "title": "replay-player",
-      "repo": "Preponderous-Software/replay-player",
-      "plays": 123,
-      "screen": "https://danielstephenson.dev/trailers/replay-player.jpg"
-    },
-    {
-      "slug": "tic-tac-toe-sdl",
-      "title": "Tic Tac Toe (SDL)",
-      "repo": "Stephenson-Software/Tic-Tac-Toe-Using-SDL",
-      "plays": 123,
-      "screen": "https://danielstephenson.dev/trailers/tic-tac-toe-using-sdl.jpg"
-    },
-    {
-      "slug": "guess-my-word",
-      "title": "Guess My Word",
-      "repo": "Stephenson-Software/Guess-My-Word",
-      "plays": 120,
-      "screen": "https://danielstephenson.dev/trailers/guess-my-word.jpg"
-    },
-    {
-      "slug": "sisyphus",
-      "title": "Sisyphus",
-      "repo": "Preponderous-Software/sisyphus",
-      "plays": 118,
-      "screen": "https://danielstephenson.dev/trailers/sisyphus.jpg"
-    },
-    {
-      "slug": "sdl-sketches",
-      "title": "SDL Sketches",
-      "repo": "dmccoystephenson/sdl-sketches",
-      "plays": 115,
-      "screen": "https://danielstephenson.dev/trailers/sdl-sketches.jpg"
+      "slug": "orrery",
+      "title": "Orrery",
+      "repo": "Preponderous-Software/orrery",
+      "plays": 407,
+      "screen": "https://danielstephenson.dev/trailers/orrery.jpg"
     },
     {
       "slug": "asn1-viz",
       "title": "asn1-viz",
       "repo": "Preponderous-Software/asn1-viz",
-      "plays": 112,
+      "plays": 399,
       "screen": "https://danielstephenson.dev/trailers/asn1-viz.jpg"
     },
     {
-      "slug": "interakt",
-      "title": "Interakt",
-      "repo": "Stephenson-Software/Interakt",
-      "plays": 112,
-      "screen": "https://danielstephenson.dev/trailers/interakt.jpg"
+      "slug": "cave",
+      "title": "Cave",
+      "repo": "Stephenson-Software/Cave-Console-Game",
+      "plays": 363,
+      "screen": "https://danielstephenson.dev/trailers/cave-console-game.jpg"
     },
     {
-      "slug": "tic-tac-toe-java",
-      "title": "Tic Tac Toe (Java)",
-      "repo": "Stephenson-Software/Tic-Tac-Toe-Console-Game",
-      "plays": 112,
-      "screen": "https://danielstephenson.dev/trailers/tic-tac-toe-console-game.jpg"
+      "slug": "frog-hopper",
+      "title": "Frog Hopper",
+      "repo": "Stephenson-Software/Frog-Hopper-2D",
+      "plays": 354,
+      "screen": "https://danielstephenson.dev/trailers/frog-hopper-2d.jpg"
     },
     {
-      "slug": "kreatures",
-      "title": "Kreatures",
-      "repo": "Stephenson-Software/Kreatures",
-      "plays": 110,
-      "screen": "https://danielstephenson.dev/trailers/kreatures.jpg"
+      "slug": "ophidian",
+      "title": "Ophidian",
+      "repo": "Preponderous-Software/ophidian",
+      "plays": 354,
+      "screen": "https://danielstephenson.dev/trailers/ophidian.jpg"
     },
     {
       "slug": "familiar",
       "title": "Familiar",
       "repo": "Preponderous-Software/familiar",
-      "plays": 104,
+      "plays": 351,
       "screen": "title card"
+    },
+    {
+      "slug": "kindling",
+      "title": "Kindling",
+      "repo": "Preponderous-Software/kindling",
+      "plays": 335,
+      "screen": "https://danielstephenson.dev/trailers/kindling.jpg"
+    },
+    {
+      "slug": "tic-tac-toe-sdl",
+      "title": "Tic Tac Toe (SDL)",
+      "repo": "Stephenson-Software/Tic-Tac-Toe-Using-SDL",
+      "plays": 325,
+      "screen": "https://danielstephenson.dev/trailers/tic-tac-toe-using-sdl.jpg"
+    },
+    {
+      "slug": "steading",
+      "title": "steading",
+      "repo": "Preponderous-Software/steading",
+      "plays": 321,
+      "screen": "https://danielstephenson.dev/trailers/steading.jpg"
+    },
+    {
+      "slug": "kreatures",
+      "title": "Kreatures",
+      "repo": "Stephenson-Software/Kreatures",
+      "plays": 317,
+      "screen": "https://danielstephenson.dev/trailers/kreatures.jpg"
+    },
+    {
+      "slug": "dice",
+      "title": "Simple Dice Throw",
+      "repo": "Stephenson-Software/simpleDiceThrow",
+      "plays": 316,
+      "screen": "https://danielstephenson.dev/trailers/simple-dice-throw.jpg"
+    },
+    {
+      "slug": "replay-player",
+      "title": "replay-player",
+      "repo": "Preponderous-Software/replay-player",
+      "plays": 311,
+      "screen": "https://danielstephenson.dev/trailers/replay-player.jpg"
+    },
+    {
+      "slug": "night-ferry",
+      "title": "Night Ferry",
+      "repo": "Stephenson-Software/Night-Ferry",
+      "plays": 305,
+      "screen": "https://danielstephenson.dev/trailers/night-ferry.jpg"
     },
     {
       "slug": "tic-tac-toe-web",
       "title": "Tic Tac Toe",
       "repo": "dmccoystephenson/Tic-Tac-Toe-Web-App",
-      "plays": 91,
+      "plays": 303,
       "screen": "https://danielstephenson.dev/trailers/tic-tac-toe-web-app.jpg"
+    },
+    {
+      "slug": "rock-paper-scissors",
+      "title": "Rock Paper Scissors",
+      "repo": "Stephenson-Software/Rock-Paper-Scissors-2D",
+      "plays": 301,
+      "screen": "https://danielstephenson.dev/trailers/rock-paper-scissors-2d.jpg"
+    },
+    {
+      "slug": "sdl-sketches",
+      "title": "SDL Sketches",
+      "repo": "dmccoystephenson/sdl-sketches",
+      "plays": 285,
+      "screen": "https://danielstephenson.dev/trailers/sdl-sketches.jpg"
+    },
+    {
+      "slug": "microbiome",
+      "title": "Microbiome",
+      "repo": "Preponderous-Software/microbiome",
+      "plays": 282,
+      "screen": "https://danielstephenson.dev/trailers/microbiome.jpg"
+    },
+    {
+      "slug": "sisyphus",
+      "title": "Sisyphus",
+      "repo": "Preponderous-Software/sisyphus",
+      "plays": 280,
+      "screen": "https://danielstephenson.dev/trailers/sisyphus.jpg"
+    },
+    {
+      "slug": "guess-my-word",
+      "title": "Guess My Word",
+      "repo": "Stephenson-Software/Guess-My-Word",
+      "plays": 269,
+      "screen": "https://danielstephenson.dev/trailers/guess-my-word.jpg"
+    },
+    {
+      "slug": "interakt",
+      "title": "Interakt",
+      "repo": "Stephenson-Software/Interakt",
+      "plays": 269,
+      "screen": "https://danielstephenson.dev/trailers/interakt.jpg"
     },
     {
       "slug": "viron-strata",
       "title": "viron-strata",
       "repo": "Preponderous-Software/viron-strata",
-      "plays": 89,
+      "plays": 267,
       "screen": "https://raw.githubusercontent.com/Preponderous-Software/viron-strata/HEAD/docs/media/web-public.png"
+    },
+    {
+      "slug": "tic-tac-toe-java",
+      "title": "Tic Tac Toe (Java)",
+      "repo": "Stephenson-Software/Tic-Tac-Toe-Console-Game",
+      "plays": 264,
+      "screen": "https://danielstephenson.dev/trailers/tic-tac-toe-console-game.jpg"
+    },
+    {
+      "slug": "haunted-hayride",
+      "title": "Haunted Hayride",
+      "repo": "Preponderous-Software/haunted-hayride",
+      "plays": 251,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/haunted-hayride/HEAD/docs/media/hayride.png"
+    },
+    {
+      "slug": "old-town-walk",
+      "title": "Old Town Walk",
+      "repo": "dmccoystephenson/old-town-walk",
+      "plays": 238,
+      "screen": "https://raw.githubusercontent.com/dmccoystephenson/old-town-walk/HEAD/docs/images/old-town.png"
+    },
+    {
+      "slug": "cauldron",
+      "title": "Cauldron",
+      "repo": "Preponderous-Software/cauldron",
+      "plays": 229,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/cauldron/HEAD/docs/images/frog.png"
+    },
+    {
+      "slug": "second-helping",
+      "title": "Second Helping",
+      "repo": "Preponderous-Software/second-helping",
+      "plays": 221,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/second-helping/HEAD/docs/preview/gate.png"
     },
     {
       "slug": "tic-tak-toe",
       "title": "Tic-Tak-Toe",
       "repo": "Stephenson-Software/Tic-Tak-Toe",
-      "plays": 73,
+      "plays": 219,
       "screen": "https://danielstephenson.dev/trailers/tic-tak-toe.jpg"
+    },
+    {
+      "slug": "pumpkin",
+      "title": "Pumpkin",
+      "repo": "Preponderous-Software/pumpkin",
+      "plays": 218,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/pumpkin/HEAD/docs/media/lit.png"
+    },
+    {
+      "slug": "belfry-bats",
+      "title": "Belfry Bats",
+      "repo": "Preponderous-Software/belfry-bats",
+      "plays": 207,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/belfry-bats/HEAD/docs/images/belfry-bats.png"
+    },
+    {
+      "slug": "forward-one",
+      "title": "Forward One",
+      "repo": "McElyea/forward-one",
+      "plays": 206,
+      "screen": "title card"
+    },
+    {
+      "slug": "ghost-lights",
+      "title": "Ghost Lights",
+      "repo": "Preponderous-Software/ghost-lights",
+      "plays": 205,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/ghost-lights/HEAD/docs/images/ghost-lights.png"
+    },
+    {
+      "slug": "museum",
+      "title": "Museum",
+      "repo": "Stephenson-Software",
+      "plays": 189,
+      "screen": "title card"
+    },
+    {
+      "slug": "forward-two",
+      "title": "Forward Two",
+      "repo": "Preponderous-Software/forward-two",
+      "plays": 183,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/forward-two/HEAD/docs/media/river.png"
     },
     {
       "slug": "mimicking-animation",
       "title": "Mimicking Animation",
       "repo": "dmccoystephenson/mimickingAnimation",
-      "plays": 0,
+      "plays": 175,
       "screen": "title card"
+    },
+    {
+      "slug": "glomus",
+      "title": "Glomus",
+      "repo": "McElyea/Glomus",
+      "plays": 162,
+      "screen": "https://raw.githubusercontent.com/McElyea/Glomus/HEAD/docs/media/day.jpg"
+    },
+    {
+      "slug": "coastline",
+      "title": "Coastline",
+      "repo": "Preponderous-Software/coastline",
+      "plays": 154,
+      "screen": "https://danielstephenson.dev/trailers/coastline.jpg"
+    },
+    {
+      "slug": "tangle",
+      "title": "Tangle",
+      "repo": "Preponderous-Software/tangle",
+      "plays": 150,
+      "screen": "https://danielstephenson.dev/trailers/tangle.jpg"
+    },
+    {
+      "slug": "primordial-rise",
+      "title": "Primordial Rise (demo)",
+      "repo": "Primordial-Rise",
+      "plays": 142,
+      "screen": "title card"
+    },
+    {
+      "slug": "casework",
+      "title": "Casework",
+      "repo": "Preponderous-Software/casework",
+      "plays": 137,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/casework/HEAD/docs/media/fp-lobby-desktop.png"
     },
     {
       "slug": "simplefight",
       "title": "SimpleFight",
       "repo": "dmccoystephenson/SimpleFight",
-      "plays": 0,
+      "plays": 113,
       "screen": "title card"
+    },
+    {
+      "slug": "inkling",
+      "title": "Inkling",
+      "repo": "Preponderous-Software/inkling",
+      "plays": 106,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/inkling/HEAD/assets/poster.jpg"
+    },
+    {
+      "slug": "tapeworks",
+      "title": "Tapeworks",
+      "repo": "Preponderous-Software/tapeworks",
+      "plays": 95,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/tapeworks/HEAD/assets/poster.jpg"
     },
     {
       "slug": "slow-printer",
       "title": "Slow Printer",
       "repo": "dmccoystephenson/slow-printer",
-      "plays": 0,
+      "plays": 77,
       "screen": "title card"
+    },
+    {
+      "slug": "mycelium",
+      "title": "Mycelium",
+      "repo": "dmccoystephenson",
+      "plays": 44,
+      "screen": "title card"
+    },
+    {
+      "slug": "tugline",
+      "title": "Tugline",
+      "repo": "Preponderous-Software/tugline",
+      "plays": 24,
+      "screen": "https://raw.githubusercontent.com/Preponderous-Software/tugline/HEAD/docs/run.jpg"
     }
   ]
 }

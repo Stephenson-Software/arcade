@@ -16,11 +16,11 @@ over the top of the panel, fading into diagonal stripes of the poster's
 dominant colours over a dark tone of the organisation's colour.
 
     /path/to/python-with-pillow tools/make_hall_posters.py [--refresh]
+    /path/to/python-with-pillow tools/make_hall_posters.py --only slug,slug   # these games only
     /path/to/python-with-pillow tools/make_hall_posters.py --sides   # side art only, from the posters here (no network)
 
 Shares tools/make_hall_media.py's download cache (~/.cache/arcade-hall).
 """
-import io
 import json
 import os
 import sys
@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from arcade import hall, hall_model  # noqa: E402
-from make_hall_media import FONT, REGISTRY, cached, cover, fetch, fit_text  # noqa: E402  (strata not needed)
+from make_hall_media import FONT, REGISTRY, cover, fetch, fit_text, screen_image  # noqa: E402  (strata not needed)
 from PIL import ImageChops, ImageDraw, ImageFilter, ImageFont  # noqa: E402
 
 OUT = os.path.join(ROOT, "src", "arcade", "hall_assets", "posters")
@@ -51,15 +51,19 @@ def main():
                 write_side(slug, Image.open(os.path.join(OUT, name)).convert("RGB"), repos.get(slug))
         return
     games = json.loads(fetch(REGISTRY))["games"]
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+        unknown = only - {g["slug"] for g in games}
+        if unknown:
+            sys.exit("not in the registry: " + ", ".join(sorted(unknown)))
+        games = [g for g in games if g["slug"] in only]
     for game in games:
         path = os.path.join(OUT, game["slug"] + ".jpg")
-        for url in hall.poster_urls(game):
-            data = cached(url, refresh)
-            if data:
-                img = cover(Image.open(io.BytesIO(data)).convert("RGB"), hall.SCREEN_TEX)
-                img.save(path, quality=80, optimize=True, progressive=True)
-                print("%s <- %s (%d KiB)" % (os.path.relpath(path, ROOT), url, os.path.getsize(path) // 1024))
-                break
+        source, url = screen_image(game, refresh)
+        if source is not None:
+            img = cover(source, hall.SCREEN_TEX)
+            img.save(path, quality=80, optimize=True, progressive=True)
+            print("%s <- %s (%d KiB)" % (os.path.relpath(path, ROOT), url, os.path.getsize(path) // 1024))
         else:
             img = title_poster(game)
             img.save(path, quality=86, optimize=True, progressive=True)

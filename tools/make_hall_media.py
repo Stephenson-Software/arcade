@@ -27,7 +27,8 @@ image files. Only public URLs are read.
 
 Writes docs/media/arcade-hall.png (the still), docs/media/arcade-hall.gif (a
 slow dolly from the door towards the stage) and docs/media/arcade-hall.sources.json (which
-image went on which screen, and when the registry was read). Downloaded
+image went on which screen, and when the registry was read; a repository that
+is not public is recorded by its owner alone). Downloaded
 images are cached in ~/.cache/arcade-hall; pass --refresh to fetch them again.
 """
 import datetime
@@ -98,7 +99,11 @@ def screen_image(game, refresh):
     for url in poster_urls(game):
         data = cached(url, refresh)
         if data:
-            return Image.open(io.BytesIO(data)).convert("RGB"), url
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            box = hall.SCREEN_CROPS.get(game["slug"])
+            if box:
+                img = img.crop(tuple(round(f * side) for f, side in zip(box, img.size * 2)))
+            return img, url
     return None, None
 
 
@@ -141,6 +146,20 @@ def marquee(title, colour):
     glow = tuple(round(255 * (0.55 + 0.45 * c)) for c in colour)
     d.text((w / 2, h / 2 + 2), title.upper(), font=font, fill=glow, anchor="mm")
     return img
+
+
+def recorded_repo(repo):
+    """The repository as arcade-hall.sources.json records it: its owner alone
+    when the repository is not publicly visible."""
+    req = urllib.request.Request("https://github.com/" + repo, method="HEAD",
+                                 headers={"User-Agent": "arcade-hall-media"})
+    try:
+        urllib.request.urlopen(req, timeout=30).close()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return repo.split("/")[0]
+        raise
+    return repo
 
 
 def load_games(refresh):
@@ -475,6 +494,26 @@ def dolly_eye(t, room):
     return (0.0, 1.8, z0 + (z1 - z0) * e), (0.0, 1.5, stage_z)
 
 
+def write_sources(path, read_at, cabinets):
+    """Writes arcade-hall.sources.json. Everything is worked out first
+    (recorded_repo asks GitHub, which can fail), so the file already there is
+    left whole if that fails."""
+    doc = {
+        "registry": REGISTRY,
+        "read_at": read_at,
+        "strata": RELEASE,
+        "order": "featured games first (on the stage, in their registry order), then by plays at read_at, most first (nearest the door)",
+        "cabinets": [{"slug": c["game"]["slug"], "title": c["game"]["title"], "repo": recorded_repo(c["game"]["repo"]),
+                      "plays": c["game"].get("plays"),
+                      **({"featured": c["game"]["featured"]} if hall.is_featured(c["game"]) else {}),
+                      "screen": c["source"] or "title card"}
+                     for c in cabinets],
+    }
+    text = json.dumps(doc, indent=2) + "\n"
+    with open(path, "w") as f:
+        f.write(text)
+
+
 def main():
     refresh = "--refresh" in sys.argv
     read_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -510,17 +549,7 @@ def main():
     gif = [f.quantize(palette=palette, dither=Image.NONE) for f in frames]
     gif[0].save(LOOP, save_all=True, append_images=gif[1:], duration=130, loop=0, optimize=True)
 
-    with open(SOURCES, "w") as f:
-        json.dump({
-            "registry": REGISTRY,
-            "read_at": read_at,
-            "strata": RELEASE,
-            "order": "featured games first (on the stage, in their registry order), then by plays at read_at, most first (nearest the door)",
-            "cabinets": [{"slug": c["game"]["slug"], "title": c["game"]["title"], "repo": c["game"]["repo"],
-                          "plays": c["game"].get("plays"), **({"featured": c["game"]["featured"]} if hall.is_featured(c["game"]) else {}), "screen": c["source"] or "title card"}
-                         for c in cabinets],
-        }, f, indent=2)
-        f.write("\n")
+    write_sources(SOURCES, read_at, cabinets)
     for path in (STILL, LOOP, SOURCES):
         print(f"wrote {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
 
