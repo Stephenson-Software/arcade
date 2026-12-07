@@ -169,10 +169,16 @@ class Hosting(object):
             self.versions.add(slug, version, files, activate=activate, static=static)
         except VersionExists:
             return Rejected(409, "version %s already exists; versions are immutable" % version)
-        except (ValueError, OSError) as e:
+        except ValueError as e:
             # Validation should have caught it; if not, still answer.
             self._log("%s %s upload could not be stored: %s" % (slug, version, e))
             return Rejected(400, "the bundle could not be stored: %s" % e)
+        except OSError as e:
+            # A full or read-only data volume is the server's fault, not the
+            # bundle's: say so, so the same upload is worth retrying. The
+            # error (which names server paths) is only logged.
+            self._log("%s %s upload could not be stored: %s" % (slug, version, e))
+            return Rejected(503, "the bundle could not be stored: the server could not write it; try again later")
         self._log(
             "%s %s uploaded (%d bytes)%s" % (slug, version, length, " and made current" if activate else "")
         )

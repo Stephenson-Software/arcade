@@ -136,11 +136,13 @@ def test_only_the_documented_types_are_compressible():
         assert not precompress.compressible(contentType), contentType
 
 
-def test_a_variant_name_is_typed_as_its_original():
-    # Characterization: mimetypes reads ".gz" as an encoding, so a variant asked
-    # for by name gets its original's type (see the by-name serving test below).
-    assert precompress.guessType("pkg/game.wasm.gz") == "application/wasm"
-    assert precompress.guessType("game.js.gz") == "text/javascript"
+def test_a_variant_name_is_typed_as_the_compressed_file_it_is():
+    # mimetypes reads ".gz" as an encoding and would answer with the type of
+    # what is inside; the bytes sent are the compressed ones (#85).
+    assert precompress.guessType("pkg/game.wasm.gz") == "application/gzip"
+    assert precompress.guessType("game.js.gz") == "application/gzip"
+    assert precompress.guessType("game.js.br") in ("application/octet-stream",)
+    assert precompress.guessType("game.js") == "text/javascript"
 
 
 def test_needs_gzip_starts_at_min_bytes(tmp_path):
@@ -481,15 +483,15 @@ def test_backfill_never_compresses_a_variant_asked_for_by_name(arcade):
     assert not os.path.exists(os.path.join(root, "pkg", "game.wasm.gz.gz"))
 
 
-def test_a_variant_asked_for_by_name_is_sent_as_stored_bytes_under_its_originals_type(arcade):
-    # Characterization of current behaviour (#85): the gzip bytes are sent as
-    # is, labelled with the original's type and with no Content-Encoding.
+def test_a_variant_asked_for_by_name_is_sent_as_stored_bytes_typed_as_gzip(arcade):
+    # #85: the gzip bytes are sent as is, labelled as gzip, with no
+    # Content-Encoding (a loader that unpacks them itself still can).
     root = _deploy(arcade)
     response, data = _get(arcade, "/pkg/game.wasm.gz", acceptEncoding="gzip, br")
     assert response.status == 200
     assert data == open(os.path.join(root, "pkg", "game.wasm.gz"), "rb").read()
     assert gzip.decompress(data) == WASM
-    assert response.getheader("Content-Type") == "application/wasm"
+    assert response.getheader("Content-Type") == "application/gzip"
     assert response.getheader("Content-Encoding") is None
 
 

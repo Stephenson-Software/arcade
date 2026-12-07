@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A browser that reaches an address with nothing on it (an unknown page on the list's host, a host with
+  no game, a game not deployed yet, a missing page of a game) gets a small page that says so and links
+  back to every game, instead of a line of JSON or plain text. The statuses are unchanged, and scripts,
+  asset loads and `/api/` still get what they did.
+- The list page has a tab icon.
+- An upload that cannot be written to the data volume is answered 503, not 400, and the server's
+  paths are no longer in the body (#99).
+- A pre-compressed file asked for by its own name (`game.wasm.gz`) is typed `application/gzip`
+  (`.br`: `application/octet-stream`) instead of as what is inside it (#85).
+- The hall on a phone held sideways: the help was squeezed to a sliver, the list under "Find a game" to
+  nothing, and the "drawing slowly" notice covered the cabinet's card. The help now takes the right of
+  the screen, the notice sits between the stick and the play button, and steps aside for the finder.
+- The hall's bar no longer wraps "All games" and "Sound off" onto two lines: the filter pill sits under
+  the bar up to 900 px. On a 320 px phone the play button and the search placeholder fit.
+- The "drawing slowly" notice appears only under about 15 fps (it appeared under 35), and a browser
+  capped at 30 fps no longer loses picture quality.
+- On a phone the bar over a running game reads "Back" and "Full page", each on one line, with room for
+  the game's name; a narrow desktop window no longer pushes Share off the hall's bar.
+- Stools stand to one side of their cabinets, so they no longer hide the coin doors.
+
 ### Added
 
 - "Find a game" in the hall: the bar's magnifier (or F, /, or Y on a controller) opens a panel with a
