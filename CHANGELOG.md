@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The hall on a phone held sideways: the help was squeezed to a sliver, the list under "Find a game" to
+  nothing, and the "drawing slowly" notice covered the cabinet's card. The help now takes the right of
+  the screen, the notice sits between the stick and the play button, and steps aside for the finder.
+- The hall's bar no longer wraps "All games" and "Sound off" onto two lines: the filter pill sits under
+  the bar up to 900 px. On a 320 px phone the play button and the search placeholder fit.
+- The "drawing slowly" notice appears only under about 15 fps (it appeared under 35), and a browser
+  capped at 30 fps no longer loses picture quality.
+- On a phone the bar over a running game reads "Back" and "Full page", each on one line, with room for
+  the game's name; a narrow desktop window no longer pushes Share off the hall's bar.
+- Stools stand to one side of their cabinets, so they no longer hide the coin doors.
+
 ### Added
 
 - "Find a game" in the hall: the bar's magnifier (or F, /, or Y on a controller) opens a panel with a

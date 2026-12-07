@@ -60,17 +60,21 @@ test("the same walk at 30 and 144 fps ends up in the same place", () => {
 
 test("walking into a cabinet at an angle slides along it", () => {
   // The front row nearest the door: its cabinets stand side by side, so a
-  // slide either way runs along the row's fronts.
-  for (const o of world.obstacles.slice(1, 5)) {
+  // slide either way runs along the row's fronts. Without the stools, which
+  // stand in front of some cabinets and are rightly in the way.
+  const stool = (b) => Math.abs(b[2] - b[0] - 0.36) < 1e-3 && Math.abs(b[3] - b[1] - 0.36) < 1e-3;
+  const bare = W.world(Object.assign({}, layout, {room: Object.assign({}, layout.room,
+    {obstacles: layout.room.obstacles.filter((b) => !stool(b))})}));
+  for (const o of bare.obstacles.slice(1, 5)) {
     for (const way of [1, -1]) {
       const fr = o.fr;
       // Just in front of the cabinet, walking into its front at 45 degrees.
       const start = fr.p(-0.2 * way, 0, o.z1 + W.RADIUS + 0.05);
       const dir = [way * fr.r[0] - fr.f[0], way * fr.r[2] - fr.f[2]];
       let me = {x: start[0], z: start[2], yaw: Math.atan2(-dir[1], -dir[0]), pitch: 0};
-      for (let i = 0; i < 30; i++) me = W.step(me, {forward: 1}, 1 / 60, world);
+      for (let i = 0; i < 30; i++) me = W.step(me, {forward: 1}, 1 / 60, bare);
       const along = way * ((me.x - start[0]) * fr.r[0] + (me.z - start[2]) * fr.r[2]);
-      for (const q of world.obstacles) assert.ok(!inside(me, q), `${o.c.slug}: inside ${q.c ? q.c.slug : "a room obstacle"}`);
+      for (const q of bare.obstacles) assert.ok(!inside(me, q), `${o.c.slug}: inside ${q.c ? q.c.slug : "a room obstacle"}`);
       // Half a second at walking speed: well over 0.4 m along the face, not stuck to it.
       assert.ok(along > 0.4, `${o.c.slug} ${way}: slid ${along}`);
     }

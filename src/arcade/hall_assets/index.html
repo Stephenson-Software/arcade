@@ -48,7 +48,7 @@
 </div>
 <section id="finder" hidden tabindex="-1" role="dialog" aria-label="Find a game">
   <div class="top">
-    <input id="finder-q" type="search" placeholder="A name, a theme or an engine" aria-label="Find a game" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list">
+    <input id="finder-q" type="search" placeholder="Name, theme or engine" aria-label="Find a game" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list">
     <button id="finder-close" type="button" aria-label="Close">&times;</button>
   </div>
   <div class="row"><span id="finder-count"></span><a id="finder-list-link" href="../">Every game as a list</a><button id="finder-random" type="button" title="Go to a game picked at random">Surprise me</button></div>
@@ -68,9 +68,9 @@
 <div id="stick" hidden aria-hidden="true"><div id="knob"></div></div>
 <section id="player" hidden aria-label="Game">
   <div id="player-bar">
-    <button id="back" type="button">&larr; Back to the hall</button>
+    <button id="back" type="button" aria-label="Back to the hall">&larr; Back<span class="long">&nbsp;to the hall</span></button>
     <span id="player-title"></span>
-    <a id="player-open" href="#" target="_top">Open full page</a>
+    <a id="player-open" href="#" target="_top" aria-label="Open full page"><span class="long">Open&nbsp;full&nbsp;page</span><span class="short">Full page</span></a>
   </div>
   <iframe id="player-frame" title="Game" allow="cross-origin-isolated; fullscreen; autoplay; gamepad"></iframe>
 </section>

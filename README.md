@@ -259,7 +259,7 @@ the portal keep their lists, and link here with "Walk the hall". `/hall` without
   visitor walks, so only the nearest cabinets cost their detail.
 - **The room.** A patterned arcade carpet (hall.py's `carpet_pattern()`: neon squiggles, rings,
   triangles, stars and confetti in one 256 px tile), a suspended ceiling with framed light panels, a neon
-  ARCADE sign over the door, red stools tucked under every third cabinet's control deck (each with its
+  ARCADE sign over the door, red stools tucked under every third cabinet's control deck, to one side of the coin door (each with its
   own collider; the walkways stay at least 2.5 m) and plush prizes along the top of the prize shelves.
 - **Screens.** Each screen starts as a title card and gets its poster when it loads, nearest first.
   Posters are `src/arcade/hall_assets/posters/<slug>.jpg` (512x288), served same-origin because

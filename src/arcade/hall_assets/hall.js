@@ -1691,6 +1691,10 @@
      page's buttons. On llvmpipe this takes an 800x450 view from about 3 fps
      (q0, antialiased, 6 lights) to about 60. */
   const ECONOMY_SCALE = 0.5, ECONOMY_AMBIENT = 0.9;
+  // Frames slower than SLOW_MS (25 fps) give up quality; a browser capped at
+  // 30 fps (a phone saving power) keeps it. The "drawing slowly" notice waits
+  // for CRAWL_MS (under 15 fps), where the list really is the better offer.
+  const SLOW_MS = 40, CRAWL_MS = 66;
   let economy = false;
   function setEconomy(on) {
     economy = !!on;
@@ -1761,6 +1765,7 @@
       quality: wantEconomy ? 0 : undefined,
       frame: tick,
       after,
+      slowMs: SLOW_MS,
       // The hall's own keys are on window; Tab is left alone, so focus can leave the hall.
       onKey: (e) => e.key !== "Tab",
       pick(x, y, radius) {
@@ -1794,7 +1799,7 @@
         }
       },
       // Still slow at the lowest tier: economy first, then the loader's lighter offer.
-      onSlow: () => { if (!economy) setEconomy(true); else StrataLoader.slow(); },
+      onSlow: ({frameMs}) => { if (!economy) setEconomy(true); else if (frameMs > CRAWL_MS) StrataLoader.slow(); },
       onFatal: (code, msg) => StrataLoader.fallback(code, msg),
     });
     buildScene();
