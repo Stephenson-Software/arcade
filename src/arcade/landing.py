@@ -66,8 +66,10 @@ SCRIPT = r"""
     if (a) remember(a.getAttribute("data-play"));
   });
   var recent = document.getElementById("recent");
-  if (recent) {
+  function drawRecent() {
+    if (!recent) return;
     var row = recent.querySelector("ul"), count = 0;
+    row.textContent = "";
     read().forEach(function (slug) {
       var g = games[slug];
       if (!g) return;
@@ -77,6 +79,9 @@ SCRIPT = r"""
     });
     if (count) recent.hidden = false;
   }
+  drawRecent();
+  // Back from a game, the browser may show the page it kept, without running this again.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) drawRecent(); });
   var tiles = document.querySelectorAll("#games li[data-slug]");
   var random = document.getElementById("random");
   if (random) random.addEventListener("click", function (e) {
@@ -113,6 +118,13 @@ SCRIPT = r"""
       var url = new URL(window.location.href);
       if (words.length) url.searchParams.set("q", words.join(" ")); else url.searchParams.delete("q");
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      // A chip or the hall, chosen after typing, keeps the words.
+      var links = document.querySelectorAll("a.chip, a.hall");
+      for (var j = 0; j < links.length; j++) {
+        var to = new URL(links[j].href);
+        if (words.length) to.searchParams.set("q", words.join(" ")); else to.searchParams.delete("q");
+        links[j].setAttribute("href", to.pathname + to.search);
+      }
     } catch (e) { /* the address just stays as it was */ }
   }
   q.addEventListener("input", apply);
@@ -203,6 +215,8 @@ li { background: var(--card); border: 1px solid var(--line); border-radius: .6re
 li a, li span.soon { display: block; padding: .8rem 1rem; color: inherit; text-decoration: none;
   overflow-wrap: anywhere; }
 li a:hover .title { text-decoration: underline; }
+li span.soon a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; color: var(--accent);
+  text-decoration: underline; }
 li a.cab { display: flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-top: -.4rem;
   font-size: .85rem; color: var(--accent); }
 li a.cab:hover { text-decoration: underline; }
@@ -358,10 +372,12 @@ def _filterPanel(escape, facetValues, chosen):
         '<div class="facet" role="group" aria-labelledby="facet-sort"><span class="facet-name" id="facet-sort">'
         'Order</span><ul class="chips">%s</ul></div>' % "".join(sorts)
     )
-    clear = '<a class="clear" href="/">Clear filters</a>' if chosen.active or chosen.sort != "name" else ""
+    # A search is not a filter of this panel: its words are in the box, and the
+    # script changes them without a reload, so they are not repeated here.
+    clear = '<a class="clear" href="/">Clear filters</a>' if chosen.facetsActive or chosen.sort != "name" else ""
     # Collapsed by default so the games come first; the summary says what is
     # applied, and "Clear filters" stays outside the fold so it is always one tap.
-    applied = chosen.summary()
+    applied = chosen.summary(search=False)
     if chosen.sort != "name":
         applied = ", ".join(x for x in (applied, filters.SORT_LABELS[chosen.sort]) if x)
     note = ' <span class="applied">%s</span>' % escape(applied) if applied else ""
@@ -389,7 +405,7 @@ def _searchForm(escape, chosen):
     return (
         '<form class="search" role="search" action="/" method="get">'
         '<label class="sr-only" for="q">Search games</label>'
-        '<input id="q" name="q" type="search" value="%s" placeholder="Search title, theme or engine" '
+        '<input id="q" name="q" type="search" value="%s" placeholder="Search games" '
         'autocomplete="off" enterkeyhint="search" maxlength="%d">%s'
         '<button type="submit">Search</button></form>'
         % (escape(chosen.q or ""), filters.MAX_VALUE, kept)
@@ -486,7 +502,10 @@ def render(registry, domain, portalUrl, deployed=lambda slug: True, plays=lambda
         title = escape(entry["title"])
         host = escape("%s.%s" % (game.slug, domain))
         meta = " · ".join(
-            [filters.tag_label(tag) for tag in entry["tags"]] + [filters.ENGINE_LABELS.get(entry["engine"], "")]
+            [filters.tag_label(tag) for tag in entry["tags"]]
+            # "Other" names no engine, so a tile does not say it (the chip still does).
+            + ([filters.ENGINE_LABELS[entry["engine"]]]
+               if entry["engine"] != "other" and entry["engine"] in filters.ENGINE_LABELS else [])
         )
         metaLine = '<span class="meta">%s</span>' % escape(meta) if meta else ""
         if entry["author"]:
@@ -501,9 +520,9 @@ def render(registry, domain, portalUrl, deployed=lambda slug: True, plays=lambda
             live[game.slug] = [entry["title"], gameUrl(game, domain)]
             items.append(
                 '<li%s><a href="%s" data-play="%s"><span class="title">%s</span>%s<span class="host">%s</span>%s</a>'
-                '<a class="cab" href="%s">Visit its cabinet in the hall &rarr;</a>%s</li>'
+                '<a class="cab" href="%s">Visit its cabinet in the hall &rarr;<span class="sr-only"> (%s)</span></a>%s</li>'
                 % (attrs, escape(gameUrl(game, domain)), escape(game.slug), title, badge, host, metaLine,
-                   escape(cabinetUrl(game, chosen)), _notes(escape, notes(game)))
+                   escape(cabinetUrl(game, chosen)), title, _notes(escape, notes(game)))
             )
         else:
             items.append(

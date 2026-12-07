@@ -101,23 +101,46 @@ def releasedVersion(current):
 _LINK = re.compile(r"\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)")
 _BY = re.compile(r"\s+by @[\w-]+ in https?://\S+$")
 _VERSION_LINE = re.compile(r"^v?\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.]+)?$")
-_STOP = re.compile(r"^(?:#{1,6}\s*(?:Version|Verification)\b|---+\s*$|\*\*Full Changelog\*\*)", re.I)
+_STOP = re.compile(
+    r"^(?:#{1,6}\s*(?:Version|Verification|New Contributors)\b|---+\s*$|\*\*Full Changelog\*\*)", re.I
+)
+# Pictures and table rows have no plain-text form worth reading.
+_IMAGE = re.compile(r"!\[[^\]]*\]\((?:[^()]|\([^)]*\))*\)|</?(?:img|picture|source|video|p|div|br)\b[^>]*>", re.I)
+
+
+def _hasText(lines, headings, start):
+    """Whether anything readable is under the heading at `start`, before the
+    next heading of its level or higher."""
+    for i in range(start + 1, len(lines)):
+        if i in headings:
+            if headings[i] <= headings[start]:
+                return False
+        elif lines[i].strip():
+            return True
+    return False
 
 
 def release_text(body, limit=NOTES_MAX):
     """A release body as a few plain lines a player reads: up to the
     release tooling's own sections (### Version, ### Verification, ---),
-    without the sign-off, links reduced to their text, bold and headings
-    unmarked, list items as bullets; at most `limit` characters, cut at a
+    without the sign-off, pictures and tables, links reduced to their text,
+    bold and headings unmarked, list items as bullets; a heading with nothing
+    left under it is dropped; at most `limit` characters, cut at a
     word. '' when nothing is left."""
     lines = []
+    headings = {}  # index into lines -> level
     for raw in (body or "").replace("\r\n", "\n").split("\n"):
         line = raw.rstrip()
         if _STOP.match(line.strip()):
             break
         stripped = line.strip()
-        if stripped.startswith("_drafted by") or stripped.startswith("<!--"):
+        if stripped.startswith("_drafted by") or stripped.startswith("<!--") or stripped.startswith("|"):
             continue
+        if stripped:
+            line = _IMAGE.sub("", line).rstrip()
+            stripped = line.strip()
+            if not stripped:
+                continue
         if not lines and not stripped:
             continue
         line = _LINK.sub(lambda m: m.group(1), line)
@@ -126,14 +149,18 @@ def release_text(body, limit=NOTES_MAX):
         line = re.sub(r"`([^`]*)`", r"\1", line)
         heading = re.match(r"^\s*#{1,6}\s+(.*)$", line)
         if heading:
+            level = len(line) - len(line.lstrip().lstrip("#"))
             line = heading.group(1)
         if not lines and _VERSION_LINE.match(line.strip()):
             continue  # a heading that only repeats the version ("## 0.3.0"): the page says it already
         bullet = re.match(r"^(\s*)[*+-]\s+(.*)$", line)
         if bullet:
             line = "%s• %s" % ("  " if bullet.group(1) else "", bullet.group(2))
+        if heading:
+            headings[len(lines)] = level
         lines.append(line)
-    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    kept = [line for i, line in enumerate(lines) if i not in headings or _hasText(lines, headings, i)]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
     if len(text) <= limit:
         return text
     cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:.-• \n")
