@@ -55,8 +55,13 @@ mimetypes.add_type("application/octet-stream", ".apk")
 
 
 def guessType(name):
-    """A file's Content-Type by its name, as arcade serves it."""
-    return mimetypes.guess_type(name)[0] or "application/octet-stream"
+    """A file's Content-Type by its name, as arcade serves it. A compressed
+    file asked for by its own name (game.wasm.gz) is sent as stored, so it is
+    typed as the compressed file it is, not as what is inside it."""
+    contentType, encoding = mimetypes.guess_type(name)
+    if encoding is not None:
+        return "application/gzip" if encoding == "gzip" else "application/octet-stream"
+    return contentType or "application/octet-stream"
 
 
 # Preferred first when the client weighs them equally: br is the smaller.

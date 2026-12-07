@@ -272,6 +272,32 @@ details.notes a { display: inline-flex; align-items: center; min-height: 44px; c
 """
 
 
+# The tab icon, inline so it costs no request: a small arcade cabinet.
+FAVICON = "data:image/svg+xml," + quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    '<path fill="#3758d6" d="M6 2h20v8l-3 6 3 3v11H6V19l3-3-3-6z"/>'
+    '<path fill="#ffd24a" d="M9 4h14v3H9z"/><path fill="#0d1020" d="M10 9h12l-2 6h-8z"/>'
+    '<circle fill="#ff5a5f" cx="13" cy="20" r="2"/><circle fill="#fff" cx="20" cy="20" r="1.5"/></svg>'
+)
+
+ERROR_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'"
+
+
+def errorPage(heading, message, homeUrl):
+    """What a person's browser is shown for an address with nothing on it, in
+    place of a line of plain text or JSON: what happened and a way back."""
+    escape = html.escape
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="robots" content="noindex">\n<title>%s &mdash; Play</title>\n'
+        '<link rel="icon" href="%s">\n<style>%s</style>\n</head>\n<body>\n<main>\n'
+        '<h1>%s</h1>\n<p>%s</p>\n<a class="browse" href="%s">See every game &rarr;</a>\n'
+        "</main>\n</body>\n</html>\n"
+        % (escape(heading), FAVICON, _STYLE, escape(heading), escape(message), escape(homeUrl))
+    ).encode("utf-8")
+
+
 def gameUrl(game, domain):
     return "https://%s.%s/" % (game.slug, domain)
 
@@ -576,7 +602,7 @@ def render(registry, domain, portalUrl, deployed=lambda slug: True, plays=lambda
 <meta name="twitter:description" content="%(description)s">
 <meta name="twitter:image" content="https://%(domain)s%(ogImage)s">
 <meta name="twitter:image:alt" content="%(ogImageAlt)s">
-<link rel="icon" href="data:,">
+<link rel="icon" href="%(icon)s">
 <style>%(style)s</style>
 </head>
 <body>
@@ -595,6 +621,7 @@ details for each game are on <a href="%(portal)s">%(portalLabel)s</a>.</footer>
 </html>
 """ % {
         "domain": escape(domain),
+        "icon": FAVICON,
         "title": title,
         "description": description,
         "canonical": canonical,

@@ -264,6 +264,28 @@ def makeHandler(arcade):
         def _text(self, status, message):
             self._send(status, (message + "\n").encode("utf-8"))
 
+        def _notFound(self, message, heading="Page not found", plain=None):
+            """A 404 a person may be looking at: a page with a way back when
+            the request is a browser's (it accepts HTML), otherwise the plain
+            line (or `plain`, a JSON body) that scripts and asset loads get."""
+            if "text/html" in (self.headers.get("Accept") or ""):
+                home = "/" if self._host() == config.domain else "https://%s/" % config.domain
+                self._send(
+                    404,
+                    landing.errorPage(heading, message, home),
+                    "text/html; charset=utf-8",
+                    headers=(
+                        ("Content-Security-Policy", landing.ERROR_CSP),
+                        ("X-Content-Type-Options", "nosniff"),
+                        ("Cache-Control", "no-cache"),
+                        ("Vary", "Accept"),
+                    ),
+                )
+            elif plain is not None:
+                self._json(404, plain)
+            else:
+                self._text(404, message)
+
         def _json(self, status, payload, public=False, cache=None):
             body = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
             # Public reads (the game list, with play counts) may be fetched by
@@ -329,7 +351,7 @@ def makeHandler(arcade):
             if game is None:
                 if not read:
                     self._drain()
-                self._text(404, "No game is served at this address.")
+                self._notFound("No game is served at this address.", "No game here")
                 return
             if not read:
                 self._drain()
@@ -344,7 +366,7 @@ def makeHandler(arcade):
             self.canonical = game.canonical
             version = arcade.store.current(game.slug)
             if version is None:
-                self._text(404, "%s has not been deployed yet." % game.title)
+                self._notFound("%s has not been deployed yet." % game.title, "Coming soon")
                 return
             if game.kind == "static":
                 self._static(game, version, path)
@@ -368,7 +390,7 @@ def makeHandler(arcade):
                 contentType = precompress.guessType(name)
                 self._cached(data, contentType, '"%s-%s"' % (version, name))
                 return
-            self._text(404, "Not found")
+            self._notFound("Not found")
 
         def _static(self, game, version, path):
             relative = path.lstrip("/")
@@ -376,7 +398,7 @@ def makeHandler(arcade):
                 relative += "index.html"
             stored = arcade.store.sitePath(game.slug, version, relative)
             if stored is None:
-                self._text(404, "Not found")
+                self._notFound("Not found")
                 return
             contentType = precompress.guessType(relative)
             if contentType.startswith("text/") and "charset" not in contentType:
@@ -565,6 +587,9 @@ def makeHandler(arcade):
             match = _API_CURRENT.match(path)
             if match and self.command == "POST":
                 self._rollback(match.group(1))
+                return
+            if read and not path.startswith("/api/"):
+                self._notFound("There is no page at this address.", plain={"error": "not found"})
                 return
             self._json(404, {"error": "not found"})
 

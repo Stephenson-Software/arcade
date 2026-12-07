@@ -122,7 +122,7 @@ def test_a_bad_bundle_is_400_and_stores_nothing(parts):
     assert store.versions("tidewater") == [] and lines == []
 
 
-def test_a_store_failure_is_400_and_logged(parts):
+def test_a_write_failure_is_503_and_logged(parts):
     core, store, lines = parts
 
     def broken(*args, **kwargs):
@@ -131,9 +131,22 @@ def test_a_store_failure_is_400_and_logged(parts):
     store.add = broken
     data = tarBundle(bundleFiles("1.0.0"))
     assert core.deploy(tidewater(core), "1.0.0", data, True, len(data)) == Rejected(
-        400, "the bundle could not be stored: disk full"
+        503, "the bundle could not be stored: the server could not write it; try again later"
     )
     assert lines == ["tidewater 1.0.0 upload could not be stored: disk full"]
+
+
+def test_a_store_that_refuses_the_files_is_400(parts):
+    core, store, lines = parts
+
+    def refused(*args, **kwargs):
+        raise ValueError("bad file name")
+
+    store.add = refused
+    data = tarBundle(bundleFiles("1.0.0"))
+    assert core.deploy(tidewater(core), "1.0.0", data, True, len(data)) == Rejected(
+        400, "the bundle could not be stored: bad file name"
+    )
 
 
 def test_rollback(parts):
