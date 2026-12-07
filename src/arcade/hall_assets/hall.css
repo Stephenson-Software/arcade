@@ -15,6 +15,7 @@ button, a { font: inherit; }
 #bar a, #bar button, #back, #player-open { min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px;
   border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
   text-decoration: none; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#bar a, #bar button { white-space: nowrap; }
 #bar button[aria-pressed="true"] { background: var(--accent); color: #120c26; border-color: transparent; }
 #where { flex: 1; min-width: 0; text-align: center; color: var(--muted); font-size: 13px; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
@@ -80,6 +81,10 @@ body.moving #bar > * { pointer-events: none; }
 #back { background: var(--accent); color: #120c26; border-color: transparent; font-weight: 600; }
 #player-title { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #player-frame { flex: 1; width: 100%; border: 0; display: block; background: #000; }
+#back, #player-open { flex: none; white-space: nowrap; }
+#player-open .short { display: none; }
+/* A phone: short words, so neither wraps and the game's name has room. */
+@media (max-width: 480px) { #back .long, #player-open .long { display: none; } #player-open .short { display: inline; } }
 .nojs { position: fixed; inset: auto 16px 16px; }
 body.touch #bar #look { display: none; }
 /* On a phone the bar has room for a word or two at most ("5.." helped no
@@ -169,9 +174,9 @@ body.moving #pointer { visibility: hidden; }
 #bar #filtered[hidden] { display: none; }
 #filtered-what { overflow: hidden; text-overflow: ellipsis; }
 #filtered .x { font-size: 18px; line-height: 1; }
-/* On a phone the bar is already full: the pill sits just under it, on the left, and what
+/* Where the bar is already full (a phone, either way up): the pill sits just under it, on the left, and what
    opens under the bar (the help, the card at a cabinet) starts below the pill. */
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   #bar #filtered { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 48px);
     left: max(12px, env(safe-area-inset-left)); min-height: 34px; max-width: calc(100vw - 24px); font-size: 13px;
     padding: 0 12px; }
@@ -348,6 +353,41 @@ body.touch #finder-random { min-height: 44px; }
   color: #1a1400; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 @media (max-width: 480px) { #finder { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; } }
 body.finding #stick, body.finding #prompt, body.touch.finding #card, body.finding #map { visibility: hidden; }
-/* A slow device's bar sits at the bottom: the list ends above it. */
-body:has(.sk-slow) #finder { max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(24px, env(safe-area-inset-bottom)) - 76px); }
-body.touch:has(.sk-slow) #finder { max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(24px, env(safe-area-inset-bottom)) - 150px); }
+/* A slow device's bar steps aside while the list is open, as the stick does:
+   it would cover the list's end (all of the list, on a phone held sideways). */
+body.finding .sk-slow { visibility: hidden; }
+
+/* A narrow desktop window (Mouse look is in the bar too): icons, so Share stays on screen. */
+@media (min-width: 481px) and (max-width: 700px) {
+  #bar #find-btn .label, #bar #sound .label, #bar #share .label { display: none; }
+  #bar #sound svg { display: block; }
+}
+@media (min-width: 481px) and (max-width: 560px) { #bar #leave .label { display: none; } }
+
+/* A narrow phone: "Tap to play" on one line beside the stick. */
+@media (max-width: 360px) { body.touch #prompt { padding: 8px 10px; font-size: 14px; } }
+
+/* A phone held sideways: too short to stack the card, the help and the slow
+   notice above the stick. The help takes the right, down to the play button;
+   at a cabinet the card moves to the left of it; the notice goes in the gap
+   between the stick and the play button. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.touch #help, body.touch:has(.sk-slow) #help { left: calc(max(20px, env(safe-area-inset-left)) + 144px);
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(48px, env(safe-area-inset-bottom)) - 68px); }
+  body.touch.filtered #help, body.touch.filtered:has(.sk-slow) #help {
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 92px - max(48px, env(safe-area-inset-bottom)) - 68px); }
+  body.touch.help-open.at-cabinet #card, body.touch.help-open.at-cabinet.filtered #card {
+    left: max(12px, env(safe-area-inset-left)); width: min(280px, 40vw); transform: none; }
+  body.touch.help-open.at-cabinet #help, body.touch.help-open.at-cabinet:has(.sk-slow) #help {
+    top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+    left: calc(max(12px, env(safe-area-inset-left)) + min(280px, 40vw) + 8px);
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 52px - max(48px, env(safe-area-inset-bottom)) - 68px); }
+  body.touch.help-open.at-cabinet.filtered #help, body.touch.help-open.at-cabinet.filtered:has(.sk-slow) #help {
+    top: calc(max(8px, env(safe-area-inset-top)) + 92px);
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 92px - max(48px, env(safe-area-inset-bottom)) - 68px); }
+  body.touch .sk-slow { bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    left: calc(max(20px, env(safe-area-inset-left)) + 144px) !important; right: calc(max(16px, env(safe-area-inset-right)) + 232px);
+    max-width: none !important; }
+  body.touch #prompt { max-width: 216px; }
+  body.touch:has(.sk-slow) #toast { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 150px); }
+}

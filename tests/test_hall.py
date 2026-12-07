@@ -358,6 +358,9 @@ def test_stools_are_tucked_under_some_decks_with_their_own_colliders():
         ahead = (st["x"] - cab["x"]) * f[0] + (st["z"] - cab["z"]) * f[1]
         assert ahead == pytest.approx(hall_model.STOOL_Z, abs=1e-3)
         assert ahead - r < hall.FOOTPRINT[3] < ahead + r < 1.15 - 0.28
+        # ...to one side: clear of the coin door (0.16 m either side of the middle), within its cabinet.
+        aside = (st["x"] - cab["x"]) * f[1] - (st["z"] - cab["z"]) * f[0]
+        assert 0.16 < abs(aside) - r and abs(aside) + r <= 0.58
     # The walkways between facing rows are still at least 2.5 m with a stool on either side.
     fp = hall.FOOTPRINT
     zs = sorted({c["z"] for c in cabs[1:]}, reverse=True)

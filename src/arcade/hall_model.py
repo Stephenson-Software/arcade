@@ -442,6 +442,7 @@ def art_mask():
 
 STOOL_RADIUS = 0.18  # its seat, and the collider round it
 STOOL_Z = 0.64  # a stool's centre in front of its cabinet, under the deck
+STOOL_X = -0.35  # and to one side of it, clear of the coin door
 
 
 def stool_part():

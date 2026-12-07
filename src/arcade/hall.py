@@ -361,13 +361,15 @@ def room_for(count, style=None, featured=0):
     spots = [[x, 3.4, stage["cabinetZ"] + 1.6, 5.0, 1.0, 0.85, 0.62, 2.2] for x in (-spread, spread)]
     lights = fills + spots + lights
 
-    # Stools, tucked under the control deck of every third cabinet. Each has
-    # its own collider; the walkways stay at least 2.5 m wide.
+    # Stools, tucked under the control deck of every third cabinet, to the
+    # left so the coin door shows. Each has its own collider; the walkways
+    # stay at least 2.5 m wide.
     for k, (pos, angle) in enumerate(placements(count, featured)):
         if k < featured or (k - featured) % 3 != 1:
             continue
         f = (math.sin(angle), math.cos(angle))
-        x, z = pos[0] + f[0] * hall_model.STOOL_Z, pos[2] + f[1] * hall_model.STOOL_Z
+        x = pos[0] + f[0] * hall_model.STOOL_Z + f[1] * hall_model.STOOL_X
+        z = pos[2] + f[1] * hall_model.STOOL_Z - f[0] * hall_model.STOOL_X
         things.append({"part": "stool", "x": round(x, 4), "y": 0.0, "z": round(z, 4), "angle": round(angle, 6)})
         r = hall_model.STOOL_RADIUS
         obstacles.append([x - r, z - r, x + r, z + r])

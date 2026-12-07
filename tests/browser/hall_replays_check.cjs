@@ -54,6 +54,9 @@ async function run(name, contextOptions, hallUrl, out) {
     P.layers = {};
     P.set = (layer, people) => { P.layers[layer] = people.map((p) => Object.assign({}, p)); return set(layer, people); };
   }));
+  // No first-visit help: it closes itself after 9 s, which on a slow renderer
+  // fell between the check below and the tap on "Settings".
+  await ctx.addInitScript(() => localStorage.setItem("arcade-hall.helped", "1"));
   const r = {device: name};
   const posts = [];
   ctx.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/api/walks")) posts.push(q.postData()); });
@@ -86,9 +89,11 @@ async function run(name, contextOptions, hallUrl, out) {
   // 2. On: the walk is recorded, and sent once when a game opens.
   await tap("label.opt:has(#set-walk)");
   r.stored = await page.evaluate(() => localStorage.getItem("arcade-hall.shareWalk"));
-  // One in sight of the door, so walking to it goes straight there (walkTo does not path-find).
+  // One in sight of the door, so walking to it goes straight there (walkTo does not path-find),
+  // and one that opens in place: a game that reloads the hall in the other mode takes the page,
+  // and the upload's response, with it. Which cabinet is by the door follows the live play counts.
   const second = await page.evaluate(() => __hall.layout.cabinets.map((c) => [HallWalk.front(c).z, c.slug])
-    .sort((a, b) => b[0] - a[0]).map((x) => x[1]).find((s) => s !== __hall.near));
+    .sort((a, b) => b[0] - a[0]).map((x) => x[1]).find((s) => s !== __hall.near && __hall.howFor(s) === "frame"));
   await page.evaluate((s) => __hall.walkTo(s), second);
   await page.waitForFunction((s) => __hall.near === s, second, {timeout: 30000});
   await page.waitForTimeout(800);
