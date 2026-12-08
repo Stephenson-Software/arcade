@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.15] - 2026-12-07
+
 ### Changed
 
 - The README's picture of the hall was drawn again from the live registry (54 games), and the walkable
