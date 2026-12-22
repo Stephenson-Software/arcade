@@ -37,7 +37,7 @@ unchanged:
 | `/`, `/play`, `/play/`, `/index.html` | the current version's `index.html` |
 | `/web/game.zip`, `/web/version.txt` | the current version's files |
 | `/tak/<asset>` | that asset from **the game's own** `game.zip` (`src/tak/web/assets/`), so the kit's Python and JavaScript halves always match (RFC 0006 §5) |
-| `/__arcade__/real-play.js` (every game, both kinds) | arcade's own script (see [The page hook](#the-page-hook)) |
+| `/__arcade__/real-play.js`, `/__arcade__/back-link.js` (every game, both kinds) | arcade's own scripts (see [The page hook](#the-page-hook)) |
 | `POST /__arcade__/real-play` (likewise) | counts a real play: 204 |
 | anything else | 404 |
 
@@ -59,8 +59,20 @@ As arcade serves a game's index page (the root `index.html` of either kind), it 
 its own scripts before the page's first script, or at the end of its head:
 
 ```html
+<script defer src="/__arcade__/back-link.js" data-arcade-game="<slug>"></script>
 <script defer src="/__arcade__/real-play.js" data-arcade-game="<slug>"></script>
 ```
+
+- **The way back** (`back-link.js`): one small link on a game's opening screen, to its cabinet for a
+  visitor who came from the hall and to the list of games for everyone else. It takes a corner with no
+  control in it, and the first key press or press on the game removes it. A game with an arcade link of
+  its own on the screen keeps that one, pointed the same way. In a frame it does nothing.
+- **Link previews**: the title, description and picture a chat or a feed shows for a link to the game,
+  for the tags the page does not set itself. The description is the hall's blurb; the picture is the
+  portal's, `https://danielstephenson.dev/og/<name>.png`, linked and not copied. A game the portal names
+  differently from its slug goes in `PREVIEW_NAMES` in `src/arcade/hosting/page_hook.py`.
+
+`tests/browser/back_link_check.cjs` checks the link in a real browser.
 
 Only the response changes; the stored bundle, and so `/api/games/<slug>/bundle`, is untouched. Such a
 page is compressed by arcade with gzip (its stored `.br`/`.gz` copies no longer match it), and its
@@ -540,7 +552,7 @@ change that removes that container's router, or Traefik will see two routers for
 | `ARCADE_MAX_UPLOAD_BYTES` | `67108864` (64 MiB, compressed and unpacked) |
 | `ARCADE_KEEP_VERSIONS` | `5` |
 | `ARCADE_HOST` / `ARCADE_PORT` | `0.0.0.0` / `8080` in the image |
-| `ARCADE_PAGE_HOOK` | `on`: add arcade's own script to game index pages and count real plays ([The page hook](#the-page-hook)); `off` serves every page as stored |
+| `ARCADE_PAGE_HOOK` | `on`: add arcade's own scripts and missing link-preview tags to game index pages, and count real plays ([The page hook](#the-page-hook)); `off` serves every page as stored |
 | `ARCADE_TRACE_KEY` | unset (no reporting) |
 | `ARCADE_TRACE_URL` | `https://trace.danielstephenson.dev` |
 | `ARCADE_TRACE_PROGRAM` | `arcade` |

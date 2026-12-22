@@ -11,8 +11,9 @@ To add something to every game page:
              is served at ROUTE + "<name>.js" on every game's host and loaded
              with `defer`; the game's slug is in its tag's data-arcade-game
              attribute (document.currentScript.dataset.arcadeGame).
-  head tags  return more bytes from headTags(), which gets the Game and the
-             page (so it can add, say, og:image only when the page has none).
+  head tags  return more bytes from headTags(), which gets the Game, the page
+             (previewTags() adds og:image only when the page has none) and
+             the game's one-line description, if arcade has one.
              Values from the registry must be escaped.
 
 Nothing here may make a page unusable: a page this cannot read safely is
@@ -25,7 +26,23 @@ import re
 # A reserved directory on every game's host: arcade answers its own names in it
 # and nothing else, so a game's other files are never shadowed.
 ROUTE = "/__arcade__/"
-MODULES = ("real-play",)
+MODULES = ("back-link", "real-play")
+
+# The portal's preview picture of each game, 1200x630, drawn there for its own
+# game pages. Linked, not copied: arcade has 64 MB of memory.
+PREVIEW = "https://danielstephenson.dev/og/%s.png"
+# The portal's name for a game where it is not the slug; None: it has no picture.
+PREVIEW_NAMES = {
+    "cave": "cave-console-game",
+    "dice": "simple-dice-throw",
+    "frog-hopper": "frog-hopper-2d",
+    "mycelium": None,
+    "rock-paper-scissors": "rock-paper-scissors-2d",
+    "simplefight": "simple-fight",
+    "tic-tac-toe-java": "tic-tac-toe-console-game",
+    "tic-tac-toe-sdl": "tic-tac-toe-using-sdl",
+    "tic-tac-toe-web": "tic-tac-toe-web-app",
+}
 
 _SPACE = re.compile(rb"[ \t\r\n\f]*")
 # A tag from its name to its closing ">", with quoted attribute values (which
@@ -74,18 +91,48 @@ def insertionPoint(page):
             return position  # <script>, <body>, or the body's first element
 
 
-def headTags(game, page):
+def _has(page, name):
+    """Does `page` carry a <meta> for `name` (property= or name=, any quoting)?"""
+    pattern = rb"<meta\s(?:\"[^\"]*\"|'[^']*'|[^>\"'])*?(?:property|name)\s*=\s*[\"']?" + re.escape(name.encode("ascii")) + rb"[\"'\s/>]"
+    return re.search(pattern, page, re.I) is not None
+
+
+def previewTags(game, page, blurb=None):
+    """The link-preview tags `page` lacks: what a chat or a feed shows for a
+    link to the game. A tag the game sets itself is never repeated."""
+    values = [("property", "og:type", "website"), ("property", "og:title", game.title)]
+    if blurb:
+        values += [("name", "description", blurb), ("property", "og:description", blurb)]
+    name = PREVIEW_NAMES.get(game.slug, game.slug)
+    if name and not _has(page, "og:image"):
+        values += [
+            ("property", "og:image", PREVIEW % name),
+            ("property", "og:image:width", "1200"),
+            ("property", "og:image:height", "630"),
+            ("property", "og:image:alt", game.title),
+            ("name", "twitter:card", "summary_large_image"),
+        ]
+    return "".join(
+        '<meta %s="%s" content="%s">' % (kind, key, html.escape(value, quote=True))
+        for kind, key, value in values
+        if not _has(page, key)
+    )
+
+
+def headTags(game, page, blurb=None):
     """The bytes arcade adds to `game`'s page."""
     slug = html.escape(game.slug, quote=True)
-    return "".join(
+    scripts = "".join(
         '<script defer src="%s%s.js" data-arcade-game="%s"></script>' % (ROUTE, name, slug) for name in MODULES
-    ).encode("utf-8")
+    )
+    # Character references, so the page's own encoding does not matter.
+    return (previewTags(game, page, blurb) + scripts).encode("ascii", "xmlcharrefreplace")
 
 
-def inject(game, page):
+def inject(game, page, blurb=None):
     """`page` with arcade's tags added, or `page` itself if there is no safe
     place for them."""
     at = insertionPoint(page)
     if at is None:
         return page
-    return page[:at] + headTags(game, page) + page[at:]
+    return page[:at] + headTags(game, page, blurb) + page[at:]

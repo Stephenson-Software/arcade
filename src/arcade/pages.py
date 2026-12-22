@@ -15,6 +15,7 @@ import hashlib
 import os
 import threading
 
+from arcade import hall
 from arcade.hosting import page_hook
 
 # Small on purpose: arcade runs in a 64 MB container. All 55 games' index pages
@@ -59,7 +60,8 @@ class Pages(object):
             stamp = os.stat(path)
             if stamp.st_size > self.maxPageBytes:
                 return None
-            key = (game.slug, path, stamp.st_mtime_ns, stamp.st_size)
+            blurb = hall.blurbs().get(game.slug)
+            key = (game.slug, game.title, blurb, path, stamp.st_mtime_ns, stamp.st_size)
             with self._lock:
                 if key in self._cache:
                     return self._cache[key]
@@ -69,7 +71,7 @@ class Pages(object):
             return None
         if len(stored) > self.maxPageBytes:
             return None
-        body = page_hook.inject(game, stored)
+        body = page_hook.inject(game, stored, blurb)
         page = None if body is stored else Page(body)
         cost = 0 if page is None else len(page.body) + len(page.gzipped)
         with self._lock:
