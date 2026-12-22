@@ -304,7 +304,8 @@ the portal keep their lists, and link here with "Walk the hall". `/hall` without
   economy), when it is in front of them and faces them, plays the game's trailer, silent and looping,
   in place of its poster, and goes back to the poster when they walk away. Clips are
   `src/arcade/hall_assets/clips/<slug>.mp4` (384x216, 15 fps, H.264, no sound), re-encoded from
-  danielstephenson.dev's trailers by `tools/make_hall_clips.py` (needs ffmpeg) and served same-origin for
+  danielstephenson.dev's trailers by `tools/make_hall_clips.py` (needs ffmpeg; `--only` for some games, `--from slug=video` for a game with no
+  trailer, from a recording of the game itself) and served same-origin for
   the same CORS reason as the posters, with byte ranges (Safari plays a video only from a server that
   answers them). Frames reach the screen asynchronously where the browser has `VideoFrame`, else through a
   small canvas, at the clip's 15 fps (10 on a phone or in economy). No trailer plays under reduced motion, while a game is open or the page is hidden, or with
@@ -351,7 +352,8 @@ the portal keep their lists, and link here with "Walk the hall". `/hall` without
 - **The card at a cabinet.** Walking up to a cabinet shows a small card: the game's title, its GitHub
   organisation, one line about it and its play count (live from `/api/games`, refreshed every minute).
   The lines are the public repositories' descriptions, kept in `src/arcade/hall_assets/blurbs.json` by
-  `tools/make_hall_blurbs.py` (unauthenticated GitHub API, so only public repositories are read).
+  `tools/make_hall_blurbs.py` (unauthenticated GitHub API, so only public repositories are read). A game whose description
+  cannot be read or does not say what it is has a line in that script's `OVERRIDES`.
 - **Likes, boards and achievements on the card** (`hall-social.js`). Under the play count the card shows
   the game's likes, how many achievements it declares and the top three of its first leaderboard, from
   [arcade-social](https://github.com/Stephenson-Software/arcade-social) at `https://api.<domain>` (the

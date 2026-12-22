@@ -17,6 +17,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - A game's index page with the script added is compressed with gzip on the way out; the bundle's own
   `.br` or `.gz` of it is no longer sent.
+- The hall's cabinets that had no clip, blurb or poster have them now (Primordial Rise still has no
+  clip). `tools/make_hall_clips.py` takes `--only` and `--from slug=video`, and
+  `tools/make_hall_blurbs.py` has `OVERRIDES` for games whose repository description cannot be read
+  or does not say what the game is. The other blurbs were read again from the descriptions.
 
 ## [0.6.15] - 2026-12-07
 

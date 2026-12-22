@@ -1047,7 +1047,8 @@ def test_every_clip_is_a_small_16_by_9_mp4_for_a_live_game():
         assert len(data) < 256 * 1024, name
         assert hall.asset_path("clips/" + name)
     assert total < 3 * 1024 * 1024
-    assert {n[:-4] for n in names} <= slugs | {"museum"}
+    # blurbs.json is newer than the picture's record: written from the live registry too.
+    assert {n[:-4] for n in names} <= slugs | set(hall.blurbs()) | {"museum"}
 
 
 def test_served_layout_names_only_clips_arcade_has(tmp_path, monkeypatch):

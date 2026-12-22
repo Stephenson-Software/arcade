@@ -14,6 +14,11 @@ ffmpeg: the one on PATH, or $FFMPEG (needed: the hall sizes the screen's
 texture by the clip, so every clip must be 16:9).
 
     python3 tools/make_hall_clips.py [--refresh]
+    python3 tools/make_hall_clips.py --only slug,slug      # these games only
+    python3 tools/make_hall_clips.py --from slug=video.mp4  # encode a recording of one's own
+
+A game with no trailer keeps whatever clip is already here, so one recorded by
+hand (and added with --from) survives a later run.
 
 Shares tools/make_hall_media.py's download cache (~/.cache/arcade-hall).
 Standard library only (and ffmpeg).
@@ -64,7 +69,20 @@ def main():
     exe = ffmpeg()
     if not exe:
         sys.exit("make_hall_clips: needs ffmpeg (on PATH, or $FFMPEG)")
+    if "--from" in sys.argv:
+        slug, src = sys.argv[sys.argv.index("--from") + 1].split("=", 1)
+        path = os.path.join(OUT, slug + ".mp4")
+        with open(src, "rb") as f:
+            encode(exe, f.read(), path)
+        print("%s <- %s (%d KiB)" % (os.path.relpath(path, ROOT), src, os.path.getsize(path) // 1024))
+        return
     games = json.loads(fetch(REGISTRY))["games"]
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+        unknown = only - {g["slug"] for g in games}
+        if unknown:
+            sys.exit("not in the registry: " + ", ".join(sorted(unknown)))
+        games = [g for g in games if g["slug"] in only]
     for game in games:
         path = os.path.join(OUT, game["slug"] + ".mp4")
         for url in hall.clip_urls(game):
