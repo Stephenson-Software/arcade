@@ -37,6 +37,7 @@ unchanged:
 | `/`, `/play`, `/play/`, `/index.html` | the current version's `index.html` |
 | `/web/game.zip`, `/web/version.txt` | the current version's files |
 | `/tak/<asset>` | that asset from **the game's own** `game.zip` (`src/tak/web/assets/`), so the kit's Python and JavaScript halves always match (RFC 0006 §5) |
+| `/__arcade__/real-play.js` (every game, both kinds) | arcade's own script (see [The page hook](#the-page-hook)) |
 | anything else | 404 |
 
 A game's host is read-only: a `PUT` or `POST` to it gets 405. A game with nothing deployed answers
@@ -50,6 +51,25 @@ game with isolation off (see [Bundle kinds](#bundle-kinds-rfc-0012)) and the hal
 Files are sent with an `ETag` and `Cache-Control: no-cache`, so a returning player revalidates
 instead of downloading again. For a game with a `canonical:` URL, every HTML response also carries
 `Link: <url>; rel="canonical"`. `/healthz` answers `ok` on any host.
+
+### The page hook
+
+As arcade serves a game's index page (the root `index.html` of either kind), it adds a tag for each of
+its own scripts before the page's first script, or at the end of its head:
+
+```html
+<script defer src="/__arcade__/real-play.js" data-arcade-game="<slug>"></script>
+```
+
+Only the response changes; the stored bundle, and so `/api/games/<slug>/bundle`, is untouched. Such a
+page is compressed by arcade with gzip (its stored `.br`/`.gz` copies no longer match it), and its
+`ETag` changes when what arcade adds does. A page over 4 MiB, or one with no safe place for the tag
+(UTF-16, an unclosed comment or title), is served as stored. `/__arcade__/` is reserved on every
+game's host: a game's own file at one of arcade's names there is not served. `ARCADE_PAGE_HOOK=off`
+turns all of it off.
+
+To add another script, put `src/arcade/page/<name>.js` and add `<name>` to `MODULES` in
+`src/arcade/hosting/page_hook.py`; head tags go in `headTags()` there.
 
 ### Compression
 
@@ -496,6 +516,7 @@ change that removes that container's router, or Traefik will see two routers for
 | `ARCADE_MAX_UPLOAD_BYTES` | `67108864` (64 MiB, compressed and unpacked) |
 | `ARCADE_KEEP_VERSIONS` | `5` |
 | `ARCADE_HOST` / `ARCADE_PORT` | `0.0.0.0` / `8080` in the image |
+| `ARCADE_PAGE_HOOK` | `on`: add arcade's own script to game index pages ([The page hook](#the-page-hook)); `off` serves every page as stored |
 | `ARCADE_TRACE_KEY` | unset (no reporting) |
 | `ARCADE_TRACE_URL` | `https://trace.danielstephenson.dev` |
 | `ARCADE_TRACE_PROGRAM` | `arcade` |
