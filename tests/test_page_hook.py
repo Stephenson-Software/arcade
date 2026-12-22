@@ -1,20 +1,26 @@
 """The page hook (arcade.hosting.page_hook): what arcade adds to a game's
-index page as it serves it."""
+index page as it serves it, and the real-play counter that rides on it."""
 
 import gzip
+import json
+import shutil
+import subprocess
 import types
 
 import pytest
 
+from arcade.__main__ import main
 from arcade.hosting import page_hook
-from arcade.pages import Pages
+from arcade.pages import SCRIPTS, Pages
 from arcade.server import Config
+from arcade.store import Store, utcToday
 from helpers import TOKEN, bundleFiles, tarBundle
-from test_server import API, DOMAIN, TIDEWATER, arcade, request, upload  # noqa: F401
+from test_server import API, DOMAIN, TIDEWATER, arcade, request, upload, waitFor  # noqa: F401
 
 RPS = "rps." + DOMAIN
 GAME = types.SimpleNamespace(slug="tidewater")
 TAG = b'<script defer src="/__arcade__/real-play.js" data-arcade-game="tidewater"></script>'
+REPORT = "/__arcade__/real-play"
 SCRIPT = "/__arcade__/real-play.js"
 
 
@@ -121,7 +127,7 @@ def test_the_switch_turns_it_all_off(games):
     response, body = request(games, "GET", RPS, "/", headers={"If-None-Match": hooked})
     assert response.status == 200 and b"__arcade__" not in body
     assert request(games, "GET", RPS, SCRIPT)[0].status == 404
-    assert request(games, "POST", RPS, SCRIPT, b"")[0].status == 405
+    assert request(games, "POST", RPS, REPORT, b"")[0].status == 405
 
 
 def test_the_switch_is_read_from_the_environment():
@@ -139,4 +145,131 @@ def test_the_script_is_served_on_game_hosts_only(games):
         tag = response.getheader("ETag")
         assert request(games, "GET", host, SCRIPT, headers={"If-None-Match": tag})[0].status == 304
     assert request(games, "GET", API, SCRIPT)[0].status == 404
-    assert request(games, "GET", RPS, "/__arcade__/other")[0].status == 404
+    assert request(games, "GET", RPS, REPORT)[0].status == 404
+    assert request(games, "POST", RPS, "/__arcade__/other", b"")[0].status == 405
+
+
+# --- real plays -------------------------------------------------------------
+
+
+def report(arcade, host=RPS, body=b"", **headers):  # noqa: F811
+    return request(arcade, "POST", host, REPORT, body, {k.replace("_", "-"): v for k, v in headers.items()})
+
+
+def today(arcade, slug="rps"):  # noqa: F811
+    return arcade.store.realDaily(slug).get(utcToday().isoformat(), 0)
+
+
+def test_one_real_play_per_visitor_per_game_per_day(games):
+    assert report(games)[0].status == 204
+    assert waitFor(lambda: today(games) == 1)
+    report(games)
+    report(games, User_Agent="Mozilla/5.0 (another)")
+    assert waitFor(lambda: today(games) == 2)
+    report(games, host=TIDEWATER)
+    assert waitFor(lambda: today(games, "tidewater") == 1)
+    assert today(games) == 2
+    # Measure only: page plays and the public API know nothing of it.
+    assert games.store.plays("rps") == 0
+    assert b"real" not in request(games, "GET", API, "/api/games")[1]
+    assert games.reporter.events == []
+
+
+@pytest.mark.parametrize("agent", ["", "curl/8.0", "arcade-watch", "Mozilla/5.0 HeadlessChrome/1"])
+def test_what_is_not_a_person_is_not_a_real_play(games, agent):
+    assert report(games, User_Agent=agent)[0].status == 204
+    report(games)
+    assert waitFor(lambda: today(games) >= 1)
+    assert today(games) == 1
+
+
+def test_a_report_body_is_limited(games):
+    response = report(games, body=b"x" * 2000)[0]
+    assert response.status == 413 and response.getheader("Connection") == "close"
+    assert today(games) == 0
+
+
+def test_a_report_leaves_the_connection_usable(games):
+    import http.client
+
+    connection = http.client.HTTPConnection("127.0.0.1", games.port, timeout=10)
+    headers = {"Host": RPS, "User-Agent": "Mozilla/5.0"}
+    for method, path, body, status in (
+        ("POST", REPORT, b"tiny", 204),
+        ("POST", REPORT, b"", 204),
+        ("GET", "/version.txt", None, 200),
+    ):
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        response.read()
+        assert response.status == status
+    connection.close()
+
+
+def test_an_undeployed_game_counts_nothing(games):
+    assert report(games, host="pthreads." + DOMAIN)[0].status == 404
+    assert games.store.realDaily("pthreads") == {}
+
+
+def test_real_days_are_pruned_like_plays(tmp_path):
+    import datetime
+
+    store = Store(str(tmp_path))
+    start = datetime.date(2026, 1, 1)
+    for n in range(40):
+        store.addRealPlay("rps", today=start + datetime.timedelta(days=n))
+    assert len(store.realDaily("rps")) == 35
+    assert store.daily("rps") == {} and store.plays("rps") == 0
+
+
+def test_the_command_compares_loads_with_real_plays(tmp_path, capsys):
+    store = Store(str(tmp_path))
+    store.addPlay("rps")
+    store.addPlay("rps")
+    store.addPlay("cave")
+    store.addRealPlay("rps")
+    assert main(["real-plays", "--data", str(tmp_path)]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines()[1:]]
+    day = utcToday().isoformat()
+    assert rows == [[day, "cave", "1", "0"], [day, "rps", "2", "1"]]
+    assert main(["real-plays", "--data", str(tmp_path / "nowhere")]) == 1
+
+
+# --- the script -------------------------------------------------------------
+
+HARNESS = """
+const listeners = {};
+const sent = [];
+global.window = {
+  addEventListener: (n, f) => (listeners[n] = f),
+  removeEventListener: (n) => delete listeners[n],
+};
+global.document = { currentScript: { src: "https://rps.example.com/__arcade__/real-play.js" } };
+const pads = [];
+Object.defineProperty(global, "navigator", {
+  value: { sendBeacon: (u) => (sent.push(u), true), getGamepads: () => pads },
+});
+require(process.argv[1]);
+const node = (back) => ({ nodeType: 1, hasAttribute: () => back });
+const fire = (name, isTrusted, back) =>
+  listeners[name] && listeners[name]({ isTrusted, composedPath: () => [node(false), node(back)] });
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "steps, count",
+    [
+        ('fire("keydown", false, false); fire("pointerdown", true, true);', 0),
+        ('fire("keydown", true, false); fire("keydown", true, false); fire("pointerdown", true, false);', 1),
+        ('fire("touchstart", true, false);', 1),
+        ('pads.push({buttons: [{pressed: false}]}); listeners.gamepadconnected();', 0),
+        ('pads.push({buttons: [{pressed: true}]}); listeners.gamepadconnected();', 1),
+    ],
+)
+def test_the_script_reports_once_and_only_real_input(steps, count):
+    program = HARNESS + steps + "console.log(JSON.stringify(sent)); process.exit(0);"
+    out = subprocess.run(
+        ["node", "-e", program, SCRIPTS + "/real-play.js"], capture_output=True, text=True, timeout=30, check=True
+    )
+    assert json.loads(out.stdout) == ["https://rps.example.com/__arcade__/real-play"] * count

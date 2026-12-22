@@ -6,15 +6,18 @@
     python -m arcade hosts --registry games.yaml [--domain ...] [--games-only]
     python -m arcade check-registry games.yaml [--domain ...]
     python -m arcade hash-token            (reads the token from stdin)
+    python -m arcade real-plays [--data /data] [--days 35]
 """
 
 import argparse
+import datetime
 import os
 import sys
 
 from arcade import __version__, registry, routers
 from arcade.hosting import hashToken
 from arcade.server import Arcade, Config, log, makeServer
+from arcade.store import DAILY_DAYS, Store, utcToday
 
 DEFAULT_DOMAIN = "play.danielstephenson.dev"
 REGISTRY_HELP = "the games.yaml to read"
@@ -109,6 +112,29 @@ def hashTokenCommand(arguments):
     return 0
 
 
+def realPlaysCommand(arguments):
+    """Page plays beside real plays, per UTC day and game."""
+    if not os.path.isdir(arguments.data):
+        print("real-plays: no data directory at %s" % arguments.data, file=sys.stderr)
+        return 1
+    store = Store(arguments.data)
+    today = utcToday()
+    oldest = (today - datetime.timedelta(days=arguments.days - 1)).isoformat()
+    rows, firsts = [], []
+    for slug in sorted(os.listdir(arguments.data)):
+        if slug.startswith(".") or not os.path.isdir(os.path.join(arguments.data, slug)):
+            continue
+        loads, real = store.daily(slug), store.realDaily(slug)
+        firsts += real
+        rows += [(day, slug, loads.get(day, 0), real.get(day, 0)) for day in set(loads) | set(real) if day >= oldest]
+    # Before the first real play anywhere there was nothing to count them with.
+    began = min(firsts) if firsts else None
+    print("%-10s  %-28s %6s %6s" % ("day (UTC)", "game", "loads", "real"))
+    for day, slug, loads, real in sorted(rows):
+        print("%-10s  %-28s %6d %6s" % (day, slug, loads, real if began and day >= began else "-"))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="arcade", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version="arcade " + __version__)
@@ -135,6 +161,10 @@ def main(argv=None):
 
     commands.add_parser("hash-token", help="print the sha256 of a token read from stdin")
 
+    compare = commands.add_parser("real-plays", help="page loads beside real plays, per game per UTC day")
+    compare.add_argument("--data", default=os.environ.get("ARCADE_DATA", "/data"), help="the data directory")
+    compare.add_argument("--days", type=int, default=DAILY_DAYS, help="how many days back (default: %(default)s)")
+
     arguments = parser.parse_args(argv)
     handlers = {
         "serve": serve,
@@ -142,6 +172,7 @@ def main(argv=None):
         "hosts": hostsCommand,
         "check-registry": checkRegistry,
         "hash-token": hashTokenCommand,
+        "real-plays": realPlaysCommand,
     }
     try:
         return handlers[arguments.command](arguments)

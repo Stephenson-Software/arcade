@@ -52,10 +52,11 @@ class Hosting(object):
     reporter  EventReporter   trace
     notes     ReleaseNotes    "what's new" per current version
     visits    arcade.visits.Visits (in memory: who has played today)
+    realVisits  the same, for real plays (the page's first input)
     log       a callable taking one line for the server's log
     """
 
-    def __init__(self, domain, catalog, versions, counter, reporter, notes, visits, maxUploadBytes, log):
+    def __init__(self, domain, catalog, versions, counter, reporter, notes, visits, realVisits, maxUploadBytes, log):
         self.domain = domain
         self.catalog = catalog
         self.versions = versions
@@ -63,6 +64,7 @@ class Hosting(object):
         self.reporter = reporter
         self.notes = notes
         self.visits = visits
+        self.realVisits = realVisits
         self.maxUploadBytes = maxUploadBytes
         self._log = log
 
@@ -118,15 +120,31 @@ class Hosting(object):
         once per visitor (`client`, the address, with `userAgent`) per game
         per UTC day (arcade.visits). Reloads and later visits that day are
         not plays."""
-        if not userAgent or _NOT_A_PERSON.search(userAgent):
-            return
-        if not self.visits.first(slug, client or "", userAgent):
+        if not self._firstToday(self.visits, slug, userAgent, client):
             return
         try:
             self.counter.addPlay(slug)
         except OSError as e:
             self._log("could not count a play of %s: %s" % (slug, e))
         self.reporter.report("page-served", tags={"slug": slug})
+
+    def realPlayed(self, slug, userAgent, client=None):
+        """A person pressed something in the game (the page hook's report):
+        count it by the same rule as `played`, in its own daily count. Only
+        measured: it is not in the API, the ranking or trace."""
+        if not self._firstToday(self.realVisits, slug, userAgent, client):
+            return
+        try:
+            self.counter.addRealPlay(slug)
+        except OSError as e:
+            self._log("could not count a real play of %s: %s" % (slug, e))
+
+    @staticmethod
+    def _firstToday(visits, slug, userAgent, client):
+        """Whether this is a person's first of `slug` today, by `visits`."""
+        if not userAgent or _NOT_A_PERSON.search(userAgent):
+            return False
+        return visits.first(slug, client or "", userAgent)
 
     # --- deploying ----------------------------------------------------------
 

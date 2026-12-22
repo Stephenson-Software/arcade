@@ -38,9 +38,10 @@ unchanged:
 | `/web/game.zip`, `/web/version.txt` | the current version's files |
 | `/tak/<asset>` | that asset from **the game's own** `game.zip` (`src/tak/web/assets/`), so the kit's Python and JavaScript halves always match (RFC 0006 §5) |
 | `/__arcade__/real-play.js` (every game, both kinds) | arcade's own script (see [The page hook](#the-page-hook)) |
+| `POST /__arcade__/real-play` (likewise) | counts a real play: 204 |
 | anything else | 404 |
 
-A game's host is read-only: a `PUT` or `POST` to it gets 405. A game with nothing deployed answers
+A game's host is read-only: any other `PUT` or `POST` to it gets 405. A game with nothing deployed answers
 404.
 
 Every response, errors included, carries `Cross-Origin-Opener-Policy: same-origin`,
@@ -70,6 +71,12 @@ turns all of it off.
 
 To add another script, put `src/arcade/page/<name>.js` and add `<name>` to `MODULES` in
 `src/arcade/hosting/page_hook.py`; head tags go in `headTags()` there.
+
+`real-play.js` reports once per page load, at the first key press, pointer or touch press, or gamepad
+button that the browser marks as the person's own. It only listens (capture phase, passive). A press
+inside an element with `data-arcade-back` (arcade's own way back) does not count. A game that stops
+events on `window` before the script runs, or takes input only inside a frame of its own, is not
+counted.
 
 ### Compression
 
@@ -450,6 +457,20 @@ per-day counts are never served; `/api/activity` publishes only the coarse level
 loses nothing: `plays` is unchanged, and per-day counts start on the day this ships (there is no
 back-fill).
 
+**Real plays (measured only).** `<data>/<slug>/.real-plays-daily` counts, per UTC day for the last 35
+days, the visitors who then pressed something in the game ([The page hook](#the-page-hook)), by the
+same rule as above: one per visitor per game per UTC day, the same User-Agent exclusions, and its own
+in-memory hashes. The report carries no data. The counts are not served, not in `/api/games`, not used
+for any ordering and not reported to trace. To compare them with page plays ("loads"):
+
+```sh
+python3 -m arcade real-plays            # --data (ARCADE_DATA, /data), --days (35)
+```
+
+A `-` marks days before the first real play was recorded. Because each count has its own daily set, a
+page loaded before midnight UTC and first used after it counts as a load on one day and a real play on
+the next.
+
 The token is `Authorization: Bearer <token>`, and each game's token deploys only that game. An
 unknown slug and a wrong token both get 403. The last `ARCADE_KEEP_VERSIONS` (5) versions per game
 are kept; older ones are pruned on upload, never the current one. A version is written to a
@@ -516,7 +537,7 @@ change that removes that container's router, or Traefik will see two routers for
 | `ARCADE_MAX_UPLOAD_BYTES` | `67108864` (64 MiB, compressed and unpacked) |
 | `ARCADE_KEEP_VERSIONS` | `5` |
 | `ARCADE_HOST` / `ARCADE_PORT` | `0.0.0.0` / `8080` in the image |
-| `ARCADE_PAGE_HOOK` | `on`: add arcade's own script to game index pages ([The page hook](#the-page-hook)); `off` serves every page as stored |
+| `ARCADE_PAGE_HOOK` | `on`: add arcade's own script to game index pages and count real plays ([The page hook](#the-page-hook)); `off` serves every page as stored |
 | `ARCADE_TRACE_KEY` | unset (no reporting) |
 | `ARCADE_TRACE_URL` | `https://trace.danielstephenson.dev` |
 | `ARCADE_TRACE_PROGRAM` | `arcade` |
@@ -566,6 +587,9 @@ arcade keeps no access log (`log_message` is a no-op) and stores no IP address o
   (crawlers and scripts are told apart by User-Agent, which is read and not kept; whether a visitor has
   already played a game today is a keyed hash in memory only, forgotten at midnight UTC). `<data>/<slug>/.plays-daily` is the same
   count per UTC day for the last 35 days, never served ([What is kept about plays](#the-api-on-playbase)).
+- **Real plays.** `<data>/<slug>/.real-plays-daily` is a count per UTC day of visitors who pressed a key,
+  touched or clicked in the game, kept by the same rule and for the same 35 days, never served. The page's
+  script sends no data: not which key, where or when.
 - **Walk replays (opt-in only).** When a visitor turns on *Share my walk anonymously* in the hall, one
   walk per visit is kept in `<data>/.hall-walks/<YYYY-MM-DD>.json` (UTC day):
   `{"seen": n, "walks": [{"layout", "points", "visits"}]}`. A walk is the layout key, its points

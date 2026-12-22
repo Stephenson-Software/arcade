@@ -4,6 +4,7 @@ passes the same contract test as its production adapter
 
 from arcade import registry
 from arcade.hosting.ports import NoSuchVersion, VersionExists
+from arcade.store import utcToday
 
 
 class FakeCatalog(object):
@@ -24,6 +25,7 @@ class FakeStore(object):
         self.firsts = {}
         self.counts = {}
         self.failPlays = False
+        self.realCounts = {}
 
     def current(self, slug):
         return self.currents.get(slug)
@@ -55,6 +57,17 @@ class FakeStore(object):
         if self.failPlays:
             raise OSError("disk full")
         self.counts[slug] = self.counts.get(slug, 0) + 1
+
+
+    def addRealPlay(self, slug):
+        if self.failPlays:
+            raise OSError("disk full")
+        days = self.realCounts.setdefault(slug, {})
+        today = utcToday().isoformat()
+        days[today] = days.get(today, 0) + 1
+
+    def realDaily(self, slug):
+        return dict(self.realCounts.get(slug, {}))
 
 
 class Recorder(object):

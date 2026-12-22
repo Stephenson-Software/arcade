@@ -66,6 +66,8 @@ ISOLATION_HEADERS = (
     ("Cross-Origin-Resource-Policy", "cross-origin"),
 )
 LANDING_MODES = ("page", "redirect")
+REAL_PLAY_PATH = page_hook.ROUTE + "real-play"
+MAX_REPORT_BYTES = 1024  # the script sends no body
 DEFAULT_MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 _FETCHED = re.compile(r"^fetched/([a-z0-9][a-z0-9-]{0,62})\.jpg$")
 _API_GAME = re.compile(r"^/api/games/([a-z0-9-]+)$")
@@ -197,6 +199,9 @@ class Arcade(object):
         # Which visitors have already played each game today: keyed hashes in
         # memory only, forgotten at midnight UTC (arcade.visits).
         self.visits = visits.Visits()
+        # The same rule for real plays, in its own set so they cannot use up
+        # the page plays' room.
+        self.realVisits = visits.Visits()
         # Index pages with the page hook applied, and the hook's scripts.
         self.pages = pages.Pages()
         self.scripts = pages.scripts()
@@ -204,7 +209,9 @@ class Arcade(object):
         # kept beside the games (a dot name, so never a slug).
         self.remote = remote.Remote(os.path.join(config.dataDirectory, ".remote"), enabled=config.remoteFetch)
         # Builds the registry first (a bad games.yaml raises here), then the store.
-        service = hosting.Service(config, notes=self.remote, visits=self.visits, log=log, reporter=reporter)
+        service = hosting.Service(
+            config, notes=self.remote, visits=self.visits, realVisits=self.realVisits, log=log, reporter=reporter
+        )
         self.hosting = service.core
         # The games.yaml adapter itself: tests call refresh() on it after
         # rewriting the file.
@@ -377,13 +384,31 @@ def makeHandler(arcade):
 
         def _hook(self, game, path, read):
             """Answer one of arcade's own names on a game's host: a script of
-            the page hook. False for any other path."""
+            the page hook, or a real-play report. False for any other path."""
             self.isolate = game.isolation
             if read and path in arcade.scripts:
                 data, etag = arcade.scripts[path]
                 self._cached(data, "text/javascript; charset=utf-8", etag)
                 return True
+            if self.command == "POST" and path == REAL_PLAY_PATH:
+                self._realPlay(game)
+                return True
             return False
+
+        def _realPlay(self, game):
+            # Which game comes from the host; the body is only discarded.
+            length = self._contentLength() or 0
+            if length > MAX_REPORT_BYTES or self.headers.get("Transfer-Encoding"):
+                self.close_connection = True
+                self._send(413, headers=(("Connection", "close"),))
+                return
+            self._drain()
+            if arcade.store.current(game.slug) is None:
+                self._text(404, "Not found")
+                return
+            self.send_response(204)
+            self.end_headers()
+            arcade.hosting.realPlayed(game.slug, self.headers.get("User-Agent"), self._client())
 
         def _index(self, game, stored, etag):
             """The game's index page: with the page hook when that is on and
