@@ -17,8 +17,10 @@ import threading
 
 from arcade.hosting import page_hook
 
-MAX_PAGE_BYTES = 4 * 1024 * 1024  # a larger index page is served as stored
-MAX_CACHE_BYTES = 32 * 1024 * 1024
+# Small on purpose: arcade runs in a 64 MB container. All 55 games' index pages
+# together were 1.4 MB, compressed copies included, on 2026-12-22.
+MAX_PAGE_BYTES = 1024 * 1024  # a larger index page is served as stored
+MAX_CACHE_BYTES = 4 * 1024 * 1024
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page")
 
 

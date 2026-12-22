@@ -251,8 +251,8 @@ Object.defineProperty(global, "navigator", {
 });
 require(process.argv[1]);
 const node = (back) => ({ nodeType: 1, hasAttribute: () => back });
-const fire = (name, isTrusted, back) =>
-  listeners[name] && listeners[name]({ isTrusted, composedPath: () => [node(false), node(back)] });
+const fire = (name, isTrusted, back, key) =>
+  listeners[name] && listeners[name]({ type: name, key, isTrusted, composedPath: () => [node(false), node(back)] });
 """
 
 
@@ -263,6 +263,8 @@ const fire = (name, isTrusted, back) =>
         ('fire("keydown", false, false); fire("pointerdown", true, true);', 0),
         ('fire("keydown", true, false); fire("keydown", true, false); fire("pointerdown", true, false);', 1),
         ('fire("touchstart", true, false);', 1),
+        ('for (const k of ["Tab", "Shift", "Control", "Alt", "Meta"]) fire("keydown", true, false, k);', 0),
+        ('fire("keydown", true, false, "Tab"); fire("keydown", true, false, "w");', 1),
         ('pads.push({buttons: [{pressed: false}]}); listeners.gamepadconnected();', 0),
         ('pads.push({buttons: [{pressed: true}]}); listeners.gamepadconnected();', 1),
     ],

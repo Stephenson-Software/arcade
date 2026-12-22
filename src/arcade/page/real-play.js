@@ -40,8 +40,12 @@
       });
     };
 
+    // Moving the focus or holding a modifier is not yet playing.
+    var notPlay = ["Tab", "Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"];
+
     var onInput = function (event) {
       try {
+        if (event.type === "keydown" && notPlay.indexOf(event.key) >= 0) return;
         if (event.isTrusted && !onBackLink(event)) report();
       } catch (e) { /* never disturb the game */ }
     };
