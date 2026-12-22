@@ -64,7 +64,7 @@ its own scripts before the page's first script, or at the end of its head:
 
 Only the response changes; the stored bundle, and so `/api/games/<slug>/bundle`, is untouched. Such a
 page is compressed by arcade with gzip (its stored `.br`/`.gz` copies no longer match it), and its
-`ETag` changes when what arcade adds does. A page over 4 MiB, or one with no safe place for the tag
+`ETag` changes when what arcade adds does. A page over 1 MiB, or one with no safe place for the tag
 (UTF-16, an unclosed comment or title), is served as stored. `/__arcade__/` is reserved on every
 game's host: a game's own file at one of arcade's names there is not served. `ARCADE_PAGE_HOOK=off`
 turns all of it off.
@@ -74,7 +74,8 @@ To add another script, put `src/arcade/page/<name>.js` and add `<name>` to `MODU
 
 `real-play.js` reports once per page load, at the first key press, pointer or touch press, or gamepad
 button that the browser marks as the person's own. It only listens (capture phase, passive). A press
-inside an element with `data-arcade-back` (arcade's own way back) does not count. A game that stops
+inside an element with `data-arcade-back` (arcade's own way back) does not count, nor does Tab or a
+modifier key pressed alone. A game that stops
 events on `window` before the script runs, or takes input only inside a frame of its own, is not
 counted.
 

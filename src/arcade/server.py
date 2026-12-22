@@ -68,6 +68,7 @@ ISOLATION_HEADERS = (
 LANDING_MODES = ("page", "redirect")
 REAL_PLAY_PATH = page_hook.ROUTE + "real-play"
 MAX_REPORT_BYTES = 1024  # the script sends no body
+MAX_REAL_VISITS = 20000  # a day, about 2 MB; beyond it real plays are not counted
 DEFAULT_MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 _FETCHED = re.compile(r"^fetched/([a-z0-9][a-z0-9-]{0,62})\.jpg$")
 _API_GAME = re.compile(r"^/api/games/([a-z0-9-]+)$")
@@ -201,7 +202,7 @@ class Arcade(object):
         self.visits = visits.Visits()
         # The same rule for real plays, in its own set so they cannot use up
         # the page plays' room.
-        self.realVisits = visits.Visits()
+        self.realVisits = visits.Visits(maxKeys=MAX_REAL_VISITS)
         # Index pages with the page hook applied, and the hook's scripts.
         self.pages = pages.Pages()
         self.scripts = pages.scripts()
