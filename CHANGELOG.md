@@ -7,6 +7,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- A way back on every game's opening screen: a small link to the hall for a visitor who came from it, to
+  the list of games for everyone else. It avoids the game's controls and goes at the first press. A game
+  with an arcade link of its own keeps that one.
+- Link previews for games that had none: a title, a description and the portal's picture, added to the
+  page as it is served. Tags a game sets itself are left alone.
 - A page hook: arcade adds its own script to each game's index page as it serves it, with no change to
   the stored bundle. `ARCADE_PAGE_HOOK=off` turns it off. `/__arcade__/` is now reserved on game hosts.
 - A real-play count, measured only: once per visitor per game per UTC day, the first key press, pointer

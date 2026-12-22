@@ -18,8 +18,12 @@ from helpers import TOKEN, bundleFiles, tarBundle
 from test_server import API, DOMAIN, TIDEWATER, arcade, request, upload, waitFor  # noqa: F401
 
 RPS = "rps." + DOMAIN
-GAME = types.SimpleNamespace(slug="tidewater")
-TAG = b'<script defer src="/__arcade__/real-play.js" data-arcade-game="tidewater"></script>'
+GAME = types.SimpleNamespace(slug="tidewater", title="Tidewater")
+SCRIPT_TAGS = b"".join(
+    b'<script defer src="/__arcade__/%s.js" data-arcade-game="tidewater"></script>' % name
+    for name in (b"back-link", b"real-play")
+)
+TAG = page_hook.headTags(GAME, b"")
 REPORT = "/__arcade__/real-play"
 SCRIPT = "/__arcade__/real-play.js"
 
@@ -59,15 +63,62 @@ def test_a_page_it_cannot_read_is_left_alone(page):
 
 
 def test_the_slug_is_escaped():
-    assert b'data-arcade-game="a&quot;&gt;b"' in page_hook.inject(types.SimpleNamespace(slug='a">b'), b"<head>")
+    page = page_hook.inject(types.SimpleNamespace(slug='a">b', title='<i>"'), b"<head>")
+    assert b'data-arcade-game="a&quot;&gt;b"' in page
+    assert b'content="&lt;i&gt;&quot;"' in page and b"<i>" not in page
 
 
 def test_a_page_over_the_cap_is_served_as_stored(tmp_path):
     path = tmp_path / "index.html"
     path.write_bytes(b"<head></head>" + b"x" * 100)
     assert Pages(maxPageBytes=50).hooked(GAME, str(path)) is None
-    assert Pages().hooked(GAME, str(path)).body.startswith(b"<head>" + TAG)
+    hooked = Pages().hooked(GAME, str(path)).body
+    assert hooked.startswith(b"<head><meta ") and SCRIPT_TAGS + b"</head>" in hooked
     assert Pages().hooked(GAME, str(tmp_path / "missing")) is None
+
+
+# --- link previews ----------------------------------------------------------
+
+
+def test_a_bare_page_gets_every_preview_tag():
+    tags = page_hook.headTags(GAME, b"<head></head>", "A caf\u00e9 & a \"boat\".").decode("ascii")
+    line = "A caf&#233; &amp; a &quot;boat&quot;."
+    for tag in (
+        '<meta property="og:title" content="Tidewater">',
+        '<meta name="description" content="%s">' % line,
+        '<meta property="og:description" content="%s">' % line,
+        '<meta property="og:image" content="https://danielstephenson.dev/og/tidewater.png">',
+        '<meta name="twitter:card" content="summary_large_image">',
+    ):
+        assert tags.count(tag) == 1, tag
+    assert tags.endswith(SCRIPT_TAGS.decode())
+
+
+@pytest.mark.parametrize(
+    "own",
+    [
+        b'<meta property="og:image" content="mine.png">',
+        b"<META content='a > b' property='og:image'>",
+        b"<meta content=mine.png property=og:image>",
+        b'<meta\n  name="og:image" content="mine.png" />',
+    ],
+)
+def test_a_game_keeps_its_own_picture(own):
+    added = page_hook.headTags(GAME, b"<head>" + own + b"</head>")
+    assert b"og:image" not in added and b"twitter:card" not in added
+    assert b"og:title" in added
+
+
+def test_a_tag_with_a_longer_name_is_another_tag():
+    assert b'"og:image" ' in page_hook.headTags(GAME, b'<meta property="og:image:alt" content="x">')
+
+
+def test_the_portals_names_for_pictures():
+    def tags(slug):
+        return page_hook.headTags(types.SimpleNamespace(slug=slug, title="T"), b"")
+
+    assert b"/og/simple-dice-throw.png" in tags("dice")
+    assert b"og:image" not in tags("mycelium")
 
 
 # --- serving ----------------------------------------------------------------

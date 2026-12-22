@@ -649,7 +649,8 @@ def test_static_game_is_served_as_files_without_isolation(arcade):
     host = "rps." + DOMAIN
     response, data = request(arcade, "GET", host, "/")
     tag = b'<script defer src="/__arcade__/real-play.js" data-arcade-game="rps"></script>'
-    assert (response.status, data) == (200, b"<html>" + tag + b"site 0.1</html>")
+    assert response.status == 200
+    assert data.startswith(b"<html><meta ") and data.endswith(tag + b"site 0.1</html>")
     assert response.getheader("Content-Type") == "text/html; charset=utf-8"
     for name, _ in ISOLATION_HEADERS:
         assert response.getheader(name) is None, name
