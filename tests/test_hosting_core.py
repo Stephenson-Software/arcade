@@ -31,6 +31,7 @@ def parts():
         reporter=Recorder(),
         notes=FakeNotes({("tidewater", "1.0.0"): NOTES}),
         visits=FakeVisits(),
+        realVisits=FakeVisits(),
         maxUploadBytes=1024 * 1024,
         log=lines.append,
     )
@@ -241,3 +242,14 @@ def test_a_static_game_takes_a_static_bundle(parts):
     assert core.deploy(rps, "1.0.0", data, True, len(data)) == Deployed(201, game=rps)
     assert added == [True]
     assert core.deploy(tidewater(core), "1.0.0", data, True, len(data)).status == 400
+
+
+def test_a_real_play_follows_the_rule_of_plays_and_is_only_counted(parts):
+    core, store, lines = parts
+    for agent in (None, "curl/8.0", "arcade-watch", "Mozilla/5.0", "Mozilla/5.0"):
+        core.realPlayed("tidewater", agent, "1.2.3.4")
+    assert list(store.realDaily("tidewater").values()) == [1]
+    assert store.plays("tidewater") == 0 and core.reporter.events == []
+    store.failPlays = True
+    core.realPlayed("rps", "Mozilla/5.0", "1.2.3.4")
+    assert lines == ["could not count a real play of rps: disk full"]

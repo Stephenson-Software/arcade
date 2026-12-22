@@ -49,7 +49,8 @@ import sys
 import tempfile
 from urllib.parse import parse_qs, unquote, urlparse
 
-from arcade import __version__, activity, bundle, filters, hall, hosting, landing, precompress, remote, routers, visits, walks
+from arcade import __version__, activity, bundle, filters, hall, hosting, landing, pages, precompress, remote, routers, visits, walks
+from arcade.hosting import page_hook
 
 INDEX_PATHS = ("/", "/play", "/play/", "/index.html")
 WEB_FILES = {"/web/game.zip": "game.zip", "/web/version.txt": "version.txt"}
@@ -65,6 +66,8 @@ ISOLATION_HEADERS = (
     ("Cross-Origin-Resource-Policy", "cross-origin"),
 )
 LANDING_MODES = ("page", "redirect")
+REAL_PLAY_PATH = page_hook.ROUTE + "real-play"
+MAX_REPORT_BYTES = 1024  # the script sends no body
 DEFAULT_MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 _FETCHED = re.compile(r"^fetched/([a-z0-9][a-z0-9-]{0,62})\.jpg$")
 _API_GAME = re.compile(r"^/api/games/([a-z0-9-]+)$")
@@ -122,6 +125,7 @@ class Config(object):
         landingMode="page",
         hallEmbed="off",
         remoteFetch="off",
+        pageHook="on",
     ):
         self.domain = domain.lower().strip(".")
         self.dataDirectory = dataDirectory
@@ -146,6 +150,12 @@ class Config(object):
         if remoteFetch not in ("on", "off"):
             raise ValueError("ARCADE_REMOTE must be on or off, not %r" % remoteFetch)
         self.remoteFetch = remoteFetch == "on"
+        # on: add arcade's scripts to game index pages (hosting.page_hook) and
+        # answer their routes; off serves every page as stored.
+        pageHook = (pageHook or "on").strip().lower()
+        if pageHook not in ("on", "off"):
+            raise ValueError("ARCADE_PAGE_HOOK must be on or off, not %r" % pageHook)
+        self.pageHook = pageHook == "on"
         self.maxUploadBytes = maxUploadBytes
         self.keep = keep
         # The name other containers reach arcade by. Only a request addressed
@@ -165,6 +175,7 @@ class Config(object):
             landingMode=environ.get("ARCADE_LANDING_MODE", "page"),
             hallEmbed=environ.get("ARCADE_HALL_EMBED", "off"),
             remoteFetch=environ.get("ARCADE_REMOTE", "on"),
+            pageHook=environ.get("ARCADE_PAGE_HOOK", "on"),
             maxUploadBytes=int(environ.get("ARCADE_MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES)),
             keep=int(environ.get("ARCADE_KEEP_VERSIONS", "5")),
             internalHost=environ.get("ARCADE_INTERNAL_HOST", "arcade"),
@@ -188,11 +199,19 @@ class Arcade(object):
         # Which visitors have already played each game today: keyed hashes in
         # memory only, forgotten at midnight UTC (arcade.visits).
         self.visits = visits.Visits()
+        # The same rule for real plays, in its own set so they cannot use up
+        # the page plays' room.
+        self.realVisits = visits.Visits()
+        # Index pages with the page hook applied, and the hook's scripts.
+        self.pages = pages.Pages()
+        self.scripts = pages.scripts()
         # Trailer stills and release notes, fetched in the background and
         # kept beside the games (a dot name, so never a slug).
         self.remote = remote.Remote(os.path.join(config.dataDirectory, ".remote"), enabled=config.remoteFetch)
         # Builds the registry first (a bad games.yaml raises here), then the store.
-        service = hosting.Service(config, notes=self.remote, visits=self.visits, log=log, reporter=reporter)
+        service = hosting.Service(
+            config, notes=self.remote, visits=self.visits, realVisits=self.realVisits, log=log, reporter=reporter
+        )
         self.hosting = service.core
         # The games.yaml adapter itself: tests call refresh() on it after
         # rewriting the file.
@@ -353,11 +372,66 @@ def makeHandler(arcade):
                     self._drain()
                 self._notFound("No game is served at this address.", "No game here")
                 return
+            if config.pageHook and path.startswith(page_hook.ROUTE) and self._hook(game, path, read):
+                return
             if not read:
                 self._drain()
                 self._text(405, "Games are read-only; uploads go to https://%s/api/" % config.domain)
                 return
             self._game(game, path)
+
+        # --- the page hook --------------------------------------------------
+
+        def _hook(self, game, path, read):
+            """Answer one of arcade's own names on a game's host: a script of
+            the page hook, or a real-play report. False for any other path."""
+            self.isolate = game.isolation
+            if read and path in arcade.scripts:
+                data, etag = arcade.scripts[path]
+                self._cached(data, "text/javascript; charset=utf-8", etag)
+                return True
+            if self.command == "POST" and path == REAL_PLAY_PATH:
+                self._realPlay(game)
+                return True
+            return False
+
+        def _realPlay(self, game):
+            # Which game comes from the host; the body is only discarded.
+            length = self._contentLength() or 0
+            if length > MAX_REPORT_BYTES or self.headers.get("Transfer-Encoding"):
+                self.close_connection = True
+                self._send(413, headers=(("Connection", "close"),))
+                return
+            self._drain()
+            if arcade.store.current(game.slug) is None:
+                self._text(404, "Not found")
+                return
+            self.send_response(204)
+            self.end_headers()
+            arcade.hosting.realPlayed(game.slug, self.headers.get("User-Agent"), self._client())
+
+        def _index(self, game, stored, etag):
+            """The game's index page: with the page hook when that is on and
+            the page can take it, otherwise the stored file like any other."""
+            contentType = "text/html; charset=utf-8"
+            page = arcade.pages.hooked(game, stored) if config.pageHook else None
+            if page is None:
+                return self._stream(stored, contentType, etag)
+            body = page.body
+            tag = "%s-h%s" % (etag[:-1], page.digest)
+            headers = [("Vary", "Accept-Encoding")]
+            weights = precompress.parseAcceptEncoding(self.headers.get("Accept-Encoding"))
+            if precompress.acceptable(weights, "gzip") > 0:
+                body = page.gzipped
+                tag += "-gz"
+                headers.append(("Content-Encoding", "gzip"))
+            tag += '"'
+            headers += [("ETag", tag), ("Cache-Control", "no-cache")]
+            if self.headers.get("If-None-Match") == tag:
+                self._notModified(headers)
+            else:
+                self._send(200, body, contentType, headers)
+            return True
 
         # --- games ----------------------------------------------------------
 
@@ -372,7 +446,8 @@ def makeHandler(arcade):
                 self._static(game, version, path)
                 return
             if path in INDEX_PATHS:
-                self._file(game.slug, version, "index.html", "text/html; charset=utf-8")
+                stored = arcade.store.filePath(game.slug, version, "index.html")
+                self._index(game, stored, '"%s-index.html"' % version)
                 if self.command == "GET":
                     arcade.hosting.played(game.slug, self.headers.get("User-Agent"), self._client())
                 return
@@ -406,7 +481,12 @@ def makeHandler(arcade):
             # The path is hashed, not quoted: a file name may hold a quote or
             # characters a Latin-1 header cannot carry.
             tag = hashlib.sha256(relative.encode("utf-8")).hexdigest()[:16]
-            if not self._stream(stored, contentType, '"%s-%s"' % (version, tag)):
+            etag = '"%s-%s"' % (version, tag)
+            if relative == "index.html":
+                sent = self._index(game, stored, etag)
+            else:
+                sent = self._stream(stored, contentType, etag)
+            if not sent:
                 return
             if relative == "index.html" and self.command == "GET":
                 arcade.hosting.played(game.slug, self.headers.get("User-Agent"), self._client())

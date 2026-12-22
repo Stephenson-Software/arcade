@@ -9,6 +9,7 @@
     <root>/<slug>/.added                  (time.time_ns() of the slug's first upload)
     <root>/<slug>/plays                   (all-time play count)
     <root>/<slug>/.plays-daily            (plays per UTC day, the last DAILY_DAYS days; RFC 0030 §2.1)
+    <root>/<slug>/.real-plays-daily       (real plays per UTC day, likewise; never served)
 
 A version is written into a temporary directory and renamed into place, and
 `current` is replaced atomically, so a crash mid-upload leaves the previous
@@ -37,6 +38,7 @@ _CURRENT = "current"
 _PLAYS = "plays"
 _ADDED = ".added"  # a dotfile: never a version name (VERSION_PATTERN)
 _DAILY = ".plays-daily"  # a dotfile too, so no version name is newly refused
+_REAL_DAILY = ".real-plays-daily"  # apart from the plays: measured only
 DAILY_DAYS = 35  # how many UTC days of per-day counts are kept (RFC 0030 §2.1)
 
 
@@ -230,8 +232,15 @@ class Store(object):
         """The game's plays per UTC day, {"YYYY-MM-DD": n}, for at most the
         last DAILY_DAYS days. Dates and counts only: nothing about who
         played. A file that cannot be read reads as empty."""
+        return self._readDaily(slug, _DAILY)
+
+    def realDaily(self, slug):
+        """The same for real plays: the days someone used the page."""
+        return self._readDaily(slug, _REAL_DAILY)
+
+    def _readDaily(self, slug, name):
         try:
-            with open(os.path.join(self._slugDirectory(slug), _DAILY), "r") as counts:
+            with open(os.path.join(self._slugDirectory(slug), name), "r") as counts:
                 raw = json.load(counts)
         except (OSError, ValueError):
             return {}
@@ -267,13 +276,25 @@ class Store(object):
             os.makedirs(slugDirectory, exist_ok=True)
             count = self.plays(slug) + 1
             self._writeAtomically(slugDirectory, _PLAYS, ".plays-", "%d\n" % count)
-            counts = self.daily(slug)
-            key = today.isoformat()
-            counts[key] = counts.get(key, 0) + 1
-            oldest = (today - datetime.timedelta(days=DAILY_DAYS - 1)).isoformat()
-            # ISO dates sort as strings.
-            counts = {day: n for day, n in sorted(counts.items()) if day >= oldest}
-            self._writeAtomically(slugDirectory, _DAILY, ".daily-", json.dumps(counts, sort_keys=True) + "\n")
+            self._addDaily(slug, _DAILY, today)
+
+    def addRealPlay(self, slug, today=None):
+        """Count one real play in today's (UTC) count."""
+        today = today or utcToday()
+        with self._lock:
+            os.makedirs(self._slugDirectory(slug), exist_ok=True)
+            self._addDaily(slug, _REAL_DAILY, today)
+
+    def _addDaily(self, slug, name, today):
+        """Under the lock: one more on `today` in a per-day file."""
+        counts = self._readDaily(slug, name)
+        key = today.isoformat()
+        counts[key] = counts.get(key, 0) + 1
+        oldest = (today - datetime.timedelta(days=DAILY_DAYS - 1)).isoformat()
+        # ISO dates sort as strings.
+        counts = {day: n for day, n in sorted(counts.items()) if day >= oldest}
+        text = json.dumps(counts, sort_keys=True) + "\n"
+        self._writeAtomically(self._slugDirectory(slug), name, ".daily-", text)
 
     @staticmethod
     def _writeAtomically(directory, name, prefix, text):

@@ -141,3 +141,12 @@ def test_notes_are_release_notes(notes):
 @pytest.mark.parametrize("current", [None, "1.0.0", "1.0.0-dev.3"])
 def test_nothing_looked_up_yet_is_none(notes, current):
     assert notes.notes("tidewater", "Stephenson-Software/Tidewater", current) is None
+
+
+def test_real_plays_are_counted_apart_from_plays(store):
+    assert store.realDaily("tidewater") == {}
+    store.addRealPlay("tidewater")
+    store.addRealPlay("tidewater")
+    assert list(store.realDaily("tidewater").values()) == [2]
+    assert store.plays("tidewater") == 0
+    assert store.realDaily("rps") == {}

@@ -17,6 +17,14 @@ WASM = b"\0asm\x01\0\0\0" + b"(module (func $f (result i32) i32.const 42))\n" * 
 SCRIPT = b"export function boot() { return 'hello from the game'; }\n" * 500
 
 
+@pytest.fixture(autouse=True)
+def storedPages(request):
+    """These are about the stored files' negotiation, index.html included. An
+    index with the page hook on is compressed on the way out (test_page_hook)."""
+    if "arcade" in request.fixturenames:
+        request.getfixturevalue("arcade").config.pageHook = False
+
+
 def _site(version, extra=None):
     files = {
         "index.html": ("<html>site %s</html>" % version).encode() * 100,

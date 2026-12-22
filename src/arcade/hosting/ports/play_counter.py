@@ -12,6 +12,9 @@ class PlayCounter(Protocol):
     addPlay(slug) counts one play today. OSError if it cannot be recorded;
                   the caller logs that and carries on (a lost play is not an
                   error the player should see).
+    addRealPlay(slug) counts one real play today (someone used the page),
+                  apart from the plays above; OSError likewise.
+    realDaily(slug) -> {"YYYY-MM-DD": n} real plays per UTC day.
 
     Both may touch disk and block; both must be thread-safe.
     """
@@ -20,4 +23,10 @@ class PlayCounter(Protocol):
         ...
 
     def addPlay(self, slug):
+        ...
+
+    def addRealPlay(self, slug):
+        ...
+
+    def realDaily(self, slug):
         ...

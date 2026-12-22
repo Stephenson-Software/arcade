@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A page hook: arcade adds its own script to each game's index page as it serves it, with no change to
+  the stored bundle. `ARCADE_PAGE_HOOK=off` turns it off. `/__arcade__/` is now reserved on game hosts.
+- A real-play count, measured only: once per visitor per game per UTC day, the first key press, pointer
+  or touch press or gamepad button. It is kept apart from plays, is not served or used for ordering, and
+  is read with `python -m arcade real-plays`.
+
+### Changed
+
+- A game's index page with the script added is compressed with gzip on the way out; the bundle's own
+  `.br` or `.gz` of it is no longer sent.
+
 ## [0.6.15] - 2026-12-07
 
 ### Changed
