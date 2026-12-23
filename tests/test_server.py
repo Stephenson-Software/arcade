@@ -304,7 +304,8 @@ def test_index_loads_are_reported_per_slug(arcade):
     request(arcade, "GET", TIDEWATER, "/")
     request(arcade, "HEAD", TIDEWATER, "/")
     request(arcade, "GET", TIDEWATER, "/web/game.zip")
-    assert arcade.reporter.events == [("page-served", {"slug": "tidewater"})]
+    # Reported after the page is sent, on the server's thread, like a play.
+    assert waitFor(lambda: arcade.reporter.events) == [("page-served", {"slug": "tidewater"})]
 
 
 def test_etag_revalidation_and_head(arcade):

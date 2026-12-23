@@ -35,6 +35,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The weekly report and the numbers page show a dash, or "not measured", for what was not counted that
+  week, instead of a zero that reads as nobody having played.
 - Clearer hall clips for Belfry Bats, Casework, Mimicking Animation, SimpleFight and Slow Printer.
 - A game's index page with the script added is compressed with gzip on the way out; the bundle's own
   `.br` or `.gz` of it is no longer sent.
