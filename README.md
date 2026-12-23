@@ -26,7 +26,7 @@ database.
 | `play.<base>` | the upload API (below); `/` is a landing page listing every game and `/hall/` the walkable hall (see below) |
 | `<slug>.play.<base>` | the game registered under that slug |
 | an alias from the registry | the same game, at an older hostname, so that origin's saves are kept |
-| `ARCADE_INTERNAL_HOST` (`arcade`) | `/traefik/dynamic.json` (see [Traefik routers](#traefik-routers-tls-option-b)); everything else but `/healthz` is 404 |
+| `ARCADE_INTERNAL_HOST` (`arcade`) | `/traefik/dynamic.json` (see [Traefik routers](#traefik-routers-tls-option-b)) and `POST /numbers` (the owner's numbers page); everything else but `/healthz` is 404 |
 | anything else | 404 |
 
 Game routes mirror `tak.web.serve` route for route, so a page built for a per-game container works
@@ -487,12 +487,57 @@ back-fill).
 **Real plays (measured only).** `<data>/<slug>/.real-plays-daily` counts, per UTC day for the last 35
 days, the visitors who then pressed something in the game ([The page hook](#the-page-hook)), by the
 same rule as above: one per visitor per game per UTC day, the same User-Agent exclusions, and its own
-in-memory hashes. The report carries no data. The counts are not served, not in `/api/games`, not used
+in-memory hashes. The counts are not served, not in `/api/games`, not used
 for any ordering and not reported to trace. To compare them with page plays ("loads"):
 
 ```sh
 python3 -m arcade real-plays            # --data (ARCADE_DATA, /data), --days (35)
 ```
+
+**What a real play may say.** The same script reports a few words from closed lists
+(`src/arcade/hosting/details.py`), each counted at most once per visitor per game per UTC day:
+
+| Kept as | Values | When |
+|---|---|---|
+| `from` | `list`, `hall`, `site`, `elsewhere`, `direct` | with the first input: where the page was opened from |
+| `visit` | `new`, `week`, `older` | with the first input: when this browser last played this game |
+| `minutes` | `1`, `5`, `15` | when the play has lasted that long, in view and not idle for two minutes |
+| `reached` | the game's ids in `milestones.json` | when the game announces one |
+
+Anything else in a report is dropped. `visit` needs one value in the browser: the day the game was last
+played there (`localStorage`, `arcade-last-played`, on the game's own origin). With Do Not Track or Global
+Privacy Control on, nothing is stored and the script sends one empty report, so only the real play counts.
+
+**Milestones.** A game announces a point in it with
+
+```js
+window.dispatchEvent(new CustomEvent("arcade:reached", { detail: "level-2" }));
+```
+
+and it is counted if `ARCADE_MILESTONES` lists it: `{"ophidian": ["level-2", "level-5"]}`, ids in the order a
+player meets them, at most 20 a game. `arcade-scores.js` and `tak.arcade` announce every achievement unlocked
+this way, signed in or not. Validate the file with `python3 -m arcade check-milestones`.
+
+**The history.** `<data>/<slug>/.play-history-<year>.json` keeps every day's totals of all of this for good
+(the two 35-day files stay as they are: pages read them). Totals only: one breakdown is never linked to
+another, so it cannot be said that the visitor from the hall is the one who reached level 2.
+
+**The weekly report** puts each game's week beside the one before:
+
+```sh
+python3 -m arcade export-plays > plays.json                 # on the server
+python3 -m arcade_social export-activity > social.json      # there too: scores, achievements, likes
+python3 -m arcade weekly-report --plays plays.json --social social.json --out reports   # anywhere
+```
+
+`POST /numbers` on the internal hostname (`ARCADE_INTERNAL_HOST`) draws the same tables for the last seven full
+days, with today so far and four weeks of days above them. Its body is arcade-social's `export-activity`.
+arcade has no sign-in, so no public host answers it: arcade-social asks for the page and shows it to an operator.
+
+Both exports say which whole UTC days they cover (`from_day` to `to_day`, both included) and when they were
+made (`made_at`); the day they were made is unfinished. A day missing from a game had nothing to count.
+
+The report adds up visitors per game per day, so someone who played on three days counts three times.
 
 A `-` marks days before the first real play was recorded. Because each count has its own daily set, a
 page loaded before midnight UTC and first used after it counts as a load on one day and a real play on
@@ -565,10 +610,11 @@ change that removes that container's router, or Traefik will see two routers for
 | `ARCADE_KEEP_VERSIONS` | `5` |
 | `ARCADE_HOST` / `ARCADE_PORT` | `0.0.0.0` / `8080` in the image |
 | `ARCADE_PAGE_HOOK` | `on`: add arcade's own scripts and missing link-preview tags to game index pages, and count real plays ([The page hook](#the-page-hook)); `off` serves every page as stored |
+| `ARCADE_MILESTONES` | `/config/milestones.json` (none if missing): each game's milestones |
 | `ARCADE_TRACE_KEY` | unset (no reporting) |
 | `ARCADE_TRACE_URL` | `https://trace.danielstephenson.dev` |
 | `ARCADE_TRACE_PROGRAM` | `arcade` |
-| `ARCADE_INTERNAL_HOST` | `arcade` (the only host that may read `/traefik/dynamic.json`) |
+| `ARCADE_INTERNAL_HOST` | `arcade` (the only host that answers `/traefik/dynamic.json` and `/numbers`) |
 | `ARCADE_TRAEFIK_SERVICE` | `arcade@docker` |
 | `ARCADE_PYGBAG` | `/app/pygbag` in the image, unset otherwise: the directory of arcade's copy of the Pygame runtime ([The page hook](#the-page-hook)); unset or incomplete, Pygame games load it from the original site |
 | `ARCADE_REMOTE` | `on`: look up trailer stills and release notes in the background ([Looked up elsewhere](#looked-up-elsewhere)); `off` never does (what is cached is still shown) |
@@ -616,8 +662,13 @@ arcade keeps no access log (`log_message` is a no-op) and stores no IP address o
   already played a game today is a keyed hash in memory only, forgotten at midnight UTC). `<data>/<slug>/.plays-daily` is the same
   count per UTC day for the last 35 days, never served ([What is kept about plays](#the-api-on-playbase)).
 - **Real plays.** `<data>/<slug>/.real-plays-daily` is a count per UTC day of visitors who pressed a key,
-  touched or clicked in the game, kept by the same rule and for the same 35 days, never served. The page's
-  script sends no data: not which key, where or when.
+  touched or clicked in the game, kept by the same rule and for the same 35 days, never served.
+- **What a real play may say.** Daily totals of where players came from (five words, never an address), whether
+  the browser had played the game before, whether a play lasted 1, 5 or 15 minutes, and which listed milestones
+  were reached ([above](#the-api-on-playbase)). Never which key, where or when, and no identifier. The browser
+  keeps one date per game, `arcade-last-played`; with Do Not Track or Global Privacy Control on, it keeps
+  nothing and none of this is sent. The words travel in the request's body, so no request log holds them.
+- **History.** `<data>/<slug>/.play-history-<year>.json` keeps these daily totals for good, never served.
 - **Walk replays (opt-in only).** When a visitor turns on *Share my walk anonymously* in the hall, one
   walk per visit is kept in `<data>/.hall-walks/<YYYY-MM-DD>.json` (UTC day):
   `{"seen": n, "walks": [{"layout", "points", "visits"}]}`. A walk is the layout key, its points
@@ -663,6 +714,7 @@ web/ (HTTP) -> server.py (state) -> hosting/service.py (wiring) -> hosting/core.
 | `VersionStore`, `PlayCounter` | `store.Store` (the data directory) | `FakeStore` |
 | `EventReporter` | `trace_client.TraceClient`, or `hosting/adapters/null_reporter.py` with no key | `Recorder` |
 | `ReleaseNotes` | `remote.Remote` (GitHub releases, cached) | `FakeNotes` |
+| `Milestones` | `hosting/adapters/reloading_json_milestones.py` (milestones.json, reloaded on change) | `FakeMilestones` |
 
 A new backend for a port is one new file in `hosting/adapters/`, one entry in that port's registry in
 `hosting/adapters/__init__.py`, and its fixture added to the port's contract test in

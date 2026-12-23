@@ -262,6 +262,17 @@ def test_a_report_leaves_the_connection_usable(games):
     connection.close()
 
 
+def test_a_report_is_kept_as_daily_totals_and_never_served(games):
+    assert report(games, body=b"from=hall&visit=new&minutes=1")[0].status == 204
+    assert report(games, body=b"\xff\xfe=\x00&from=list")[0].status == 204  # the same visitor
+    day = utcToday().isoformat()
+    expected = {day: {"real": 1, "from": {"hall": 1}, "visit": {"new": 1}, "minutes": {"1": 1}}}
+    assert waitFor(lambda: games.store.history("rps") == expected)
+    for path in ("/.play-history-%s.json" % day[:4], "/../.play-history-%s.json" % day[:4]):
+        assert request(games, "GET", RPS, path)[0].status == 404
+    assert b"minutes" not in request(games, "GET", API, "/api/games")[1]
+
+
 def test_an_undeployed_game_counts_nothing(games):
     assert report(games, host="pthreads." + DOMAIN)[0].status == 404
     assert games.store.realDaily("pthreads") == {}
@@ -296,14 +307,24 @@ def test_the_command_compares_loads_with_real_plays(tmp_path, capsys):
 HARNESS = """
 const listeners = {};
 const sent = [];
+const kept = STORED;
 global.window = {
   addEventListener: (n, f) => (listeners[n] = f),
-  removeEventListener: (n) => delete listeners[n],
+  removeEventListener: (n, f) => { if (listeners[n] === f) delete listeners[n]; },
+  localStorage: { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => { kept[k] = v; } },
 };
-global.document = { currentScript: { src: "https://rps.example.com/__arcade__/real-play.js" } };
+global.document = { currentScript: { src: "https://rps.example.com/__arcade__/real-play.js" }, referrer: REFERRER, hidden: false };
+let now = Date.parse("2026-12-22T12:00:00Z");
+globalThis.Date = class extends Date {
+  constructor(...given) { given.length ? super(...given) : super(now); }
+  static now() { return now; }
+};
+let tick = null;
+global.setInterval = (f, ms) => { if (ms === 100) { return 1; } tick = f; return 2; };
+global.clearInterval = (id) => { if (id === 2) tick = null; };
 const pads = [];
 Object.defineProperty(global, "navigator", {
-  value: { sendBeacon: (u) => (sent.push(u), true), getGamepads: () => pads },
+  value: { sendBeacon: (u, body) => (sent.push([u, body]), true), getGamepads: () => pads, ...EXTRA },
 });
 require(process.argv[1]);
 const node = (back) => ({ nodeType: 1, hasAttribute: () => back });
@@ -326,8 +347,109 @@ const fire = (name, isTrusted, back, key) =>
     ],
 )
 def test_the_script_reports_once_and_only_real_input(steps, count):
-    program = HARNESS + steps + "console.log(JSON.stringify(sent)); process.exit(0);"
+    assert [url for url, _ in run(steps)[0]] == ["https://rps.example.com/__arcade__/real-play"] * count
+
+
+def run(steps, referrer="", stored=None, navigator=None):
+    """What the script sent, [[address, body]], and what it left in storage."""
+    program = HARNESS
+    for name, value in (("STORED", stored or {}), ("REFERRER", referrer), ("EXTRA", navigator or {})):
+        program = program.replace(name, json.dumps(value))
+    program += steps + "console.log(JSON.stringify([sent, kept])); process.exit(0);"
     out = subprocess.run(
         ["node", "-e", program, SCRIPTS + "/real-play.js"], capture_output=True, text=True, timeout=30, check=True
     )
-    assert json.loads(out.stdout) == ["https://rps.example.com/__arcade__/real-play"] * count
+    return json.loads(out.stdout)
+
+
+def bodies(steps, **about):
+    return [body for _, body in run(steps, **about)[0]]
+
+
+needsNode = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+PRESS = 'fire("keydown", true, false, "w");'
+# `wait(minutes, playing)`: time passing in 5-second ticks.
+WAIT = "const wait = (m, playing) => { for (let i = 0; i < m * 12 && tick; i++) { now += 5000; if (playing) " + PRESS + " tick(); } };"
+
+
+@needsNode
+@pytest.mark.parametrize(
+    "referrer, source",
+    [
+        ("", "direct"),
+        ("https://rps.example.com/", "direct"),
+        ("https://play.danielstephenson.dev/", "list"),
+        ("https://play.danielstephenson.dev/hall/?at=rps", "hall"),
+        ("https://arcade.danielstephenson.dev/hall", "hall"),
+        ("https://danielstephenson.dev/", "site"),
+        ("https://notdanielstephenson.dev/", "elsewhere"),
+        ("https://example.org/a?b=secret", "elsewhere"),
+    ],
+)
+def test_the_script_says_where_the_page_was_opened_from(referrer, source):
+    assert bodies(PRESS, referrer=referrer) == ["from=%s&visit=new" % source]
+
+
+@needsNode
+@pytest.mark.parametrize(
+    "last, visit",
+    [("2026-12-22", "week"), ("2026-12-15", "week"), ("2026-12-14", "older"), ("nonsense", None)],
+)
+def test_the_script_says_whether_this_browser_played_before(last, visit):
+    sent, kept = run(PRESS, stored={"arcade-last-played": last})
+    assert [body for _, body in sent] == ["from=direct" + ("&visit=%s" % visit if visit else "")]
+    assert kept == {"arcade-last-played": "2026-12-22"}
+
+
+@needsNode
+def test_looking_without_playing_keeps_and_sends_nothing():
+    assert run('fire("keydown", true, false, "Tab"); fire("pointermove", true, false);') == [[], {}]
+
+
+@needsNode
+def test_blocked_storage_leaves_the_visit_unsaid():
+    broken = 'Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } });'
+    assert bodies(broken + PRESS) == ["from=direct"]
+
+
+@needsNode
+@pytest.mark.parametrize("asks", [{"doNotTrack": "1"}, {"globalPrivacyControl": True}])
+def test_a_browser_that_asks_not_to_be_tracked_is_left_alone(asks):
+    sent, kept = run(
+        PRESS + WAIT + 'if (listeners["arcade:reached"]) throw 1; wait(20, true);',
+        referrer="https://danielstephenson.dev/",
+        navigator=asks,
+    )
+    assert [body for _, body in sent] == [""] and kept == {}
+
+
+@needsNode
+@pytest.mark.parametrize(
+    "steps, minutes",
+    [
+        ("wait(0.9, true);", []),
+        ("wait(1, true);", ["1"]),
+        ("wait(6, true);", ["1", "5"]),
+        ("wait(40, true);", ["1", "5", "15"]),
+        # Walked away: the clock stops two minutes after the last input ...
+        ("wait(60, false);", ["1"]),
+        # ... or at once when the page is out of view, and goes on from there.
+        ("wait(0.5, true); document.hidden = true; wait(30, true); document.hidden = false; wait(0.25, true);", []),
+        ("wait(0.5, true); document.hidden = true; wait(30, true); document.hidden = false; wait(0.5, true);", ["1"]),
+        # A computer that slept for an hour did not play for one.
+        ("now += 3600000; " + PRESS + " tick();", []),
+        # A pad raises no events, but its timestamp moves while it is used.
+        ("pads.push({index: 0, timestamp: 0, buttons: []}); for (let i = 0; i < 72; i++) { now += 5000; pads[0].timestamp++; tick(); }", ["1", "5"]),
+    ],
+)
+def test_the_script_reports_minutes_of_play(steps, minutes):
+    assert bodies(PRESS + WAIT + steps)[1:] == ["from=direct&visit=new&minutes=" + m for m in minutes]
+
+
+@needsNode
+def test_a_milestone_is_sent_once_and_only_after_the_play_starts():
+    reach = 'const reach = (id) => listeners["arcade:reached"]({ detail: id });'
+    steps = reach + 'reach("early"); reach("early");' + PRESS + 'reach("won"); reach("won"); reach("a&b"); reach(7); reach("constructor");'
+    about = "from=direct&visit=new"
+    assert bodies(steps) == [about] + [about + "&reached=" + m for m in ("early", "won", "constructor")]
+    assert bodies(reach + 'reach("early");') == []

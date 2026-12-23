@@ -6,11 +6,11 @@ import os
 import pytest
 
 from arcade.hosting import ports
-from arcade.hosting.adapters import NullReporter, ReloadingYamlCatalog
+from arcade.hosting.adapters import NullReporter, ReloadingJsonMilestones, ReloadingYamlCatalog
 from arcade.remote import Remote
 from arcade.store import Store
 from helpers import bundleFiles, game, registryText
-from hosting_fakes import FakeCatalog, FakeNotes, FakeStore, Recorder
+from hosting_fakes import FakeCatalog, FakeMilestones, FakeNotes, FakeStore, Recorder
 
 DOMAIN = "play.example.com"
 TEXT = registryText([game("tidewater", aliases=["tidewater.example.org"]), game("rps", kind="static")])
@@ -150,3 +150,48 @@ def test_real_plays_are_counted_apart_from_plays(store):
     assert list(store.realDaily("tidewater").values()) == [2]
     assert store.plays("tidewater") == 0
     assert store.realDaily("rps") == {}
+
+
+def test_details_are_counted_per_day(store):
+    assert store.history("tidewater") == {}
+    store.addRealPlay("tidewater")
+    store.addDetails("tidewater", [("from", "hall"), ("visit", "new")])
+    store.addDetails("tidewater", [("from", "hall"), ("minutes", "1")])
+    assert list(store.history("tidewater").values()) == [
+        {"real": 1, "from": {"hall": 2}, "visit": {"new": 1}, "minutes": {"1": 1}}
+    ]
+    assert store.history("rps") == {} and store.plays("tidewater") == 0
+
+
+# --- Milestones -------------------------------------------------------------
+
+
+@pytest.fixture(params=["fake", "json"])
+def milestones(request, tmp_path):
+    if request.param == "fake":
+        return FakeMilestones({"ophidian": ["level-2", "level-5"]})
+    path = tmp_path / "milestones.json"
+    path.write_text('{"ophidian": ["level-2", "level-5"]}')
+    return ReloadingJsonMilestones(str(path), log=lambda line: None)
+
+
+def test_milestones_keep_their_order_and_default_to_none(milestones):
+    assert isinstance(milestones, ports.Milestones)
+    assert milestones.of("ophidian") == ("level-2", "level-5")
+    assert milestones.of("tidewater") == ()
+
+
+def test_the_milestones_file_is_reloaded_and_never_required(tmp_path):
+    path = tmp_path / "milestones.json"
+    lines = []
+    milestones = ReloadingJsonMilestones(str(path), log=lines.append)
+    assert milestones.of("rps") == () and lines == []
+    for n, (text, expected) in enumerate(
+        [('{"rps": ["won"]}', ("won",)), ("{", ("won",)), ('{"rps": ["won", "won"]}', ("won",)), ("{}", ())]
+    ):
+        path.write_text(text)
+        os.utime(str(path), ns=(n + 1, n + 1))
+        assert milestones.of("rps") == expected
+    assert [line.split(":")[0] for line in lines] == ["milestones invalid, keeping the last good ones"] * 2
+    path.unlink()
+    assert milestones.of("rps") == ()

@@ -14,6 +14,7 @@
   EventReporter   arcade.trace_client.TraceClient,       Recorder
                   adapters.NullReporter (trace off)
   ReleaseNotes    arcade.remote.Remote                   FakeNotes
+  Milestones      adapters.ReloadingJsonMilestones       FakeMilestones
 
 Dependencies point inward: model, core and ports never import adapters or
 service (tests/test_hosting_architecture.py enforces it).

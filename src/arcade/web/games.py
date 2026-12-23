@@ -9,7 +9,7 @@ from arcade.hosting import page_hook
 INDEX_PATHS = ("/", "/play", "/play/", "/index.html")
 WEB_FILES = {"/web/game.zip": "game.zip", "/web/version.txt": "version.txt"}
 REAL_PLAY_PATH = page_hook.ROUTE + "real-play"
-MAX_REPORT_BYTES = 1024  # the script sends no body
+MAX_REPORT_BYTES = 1024  # the script sends well under 100
 
 
 class GameSite(object):
@@ -32,19 +32,21 @@ class GameSite(object):
         return False
 
     def _realPlay(self, x, game):
-        # Which game comes from the host; the body is only discarded.
+        # Which game comes from the host; what the body may say is up to the
+        # core (arcade.hosting.details). It is a body and not a query so that
+        # no proxy's request log holds it beside an address.
         length = x.contentLength() or 0
         if length > MAX_REPORT_BYTES or x.headers.get("Transfer-Encoding"):
             x.close_connection = True
             x.send(413, headers=(("Connection", "close"),))
             return
-        x.drain()
+        report = x.rfile.read(length).decode("ascii", "replace") if length else ""
         if self.arcade.store.current(game.slug) is None:
             x.text(404, "Not found")
             return
         x.send_response(204)
         x.end_headers()
-        self.arcade.hosting.realPlayed(game.slug, x.headers.get("User-Agent"), x.client())
+        self.arcade.hosting.realPlayed(game.slug, x.headers.get("User-Agent"), x.client(), report)
 
     def game(self, x, game, path):
         x.isolate = game.isolation

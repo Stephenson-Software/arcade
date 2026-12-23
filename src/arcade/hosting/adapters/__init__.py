@@ -12,14 +12,25 @@ port's shape, so they are registered here rather than wrapped:
 """
 
 from arcade.hosting.adapters.null_reporter import NullReporter
+from arcade.hosting.adapters.reloading_json_milestones import ReloadingJsonMilestones
 from arcade.hosting.adapters.reloading_yaml_catalog import ReloadingYamlCatalog
 from arcade.remote import Remote
 from arcade.store import Store
 
 CATALOGS = {"yaml": ReloadingYamlCatalog}
+MILESTONES = {"json": ReloadingJsonMilestones}
 STORES = {"filesystem": Store}
 RELEASE_NOTES = {"github": Remote}
 # TraceClient is imported where it is built (arcade.__main__), only when a key is set.
 REPORTERS = {"none": NullReporter}
 
-__all__ = ["CATALOGS", "NullReporter", "RELEASE_NOTES", "REPORTERS", "ReloadingYamlCatalog", "STORES"]
+__all__ = [
+    "CATALOGS",
+    "MILESTONES",
+    "NullReporter",
+    "RELEASE_NOTES",
+    "REPORTERS",
+    "ReloadingJsonMilestones",
+    "ReloadingYamlCatalog",
+    "STORES",
+]

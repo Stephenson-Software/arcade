@@ -6,7 +6,7 @@ import pytest
 
 from arcade.hosting import Denied, Deployed, Hosting, Rejected, addedOf, hashToken
 from helpers import OTHER_TOKEN, TOKEN, bundleFiles, game, registryText, tarBundle
-from hosting_fakes import FakeCatalog, FakeNotes, FakeStore, FakeVisits, Recorder
+from hosting_fakes import FakeCatalog, FakeMilestones, FakeNotes, FakeStore, FakeVisits, Recorder
 
 DOMAIN = "play.example.com"
 NOTES = {"version": "1.0.0", "text": "New boats.", "url": "https://example.com/r"}
@@ -32,6 +32,8 @@ def parts():
         notes=FakeNotes({("tidewater", "1.0.0"): NOTES}),
         visits=FakeVisits(),
         realVisits=FakeVisits(),
+        markVisits=FakeVisits(),
+        milestones=FakeMilestones({"tidewater": ["first-reset", "every-thread"]}),
         maxUploadBytes=1024 * 1024,
         log=lines.append,
     )
@@ -253,3 +255,69 @@ def test_a_real_play_follows_the_rule_of_plays_and_is_only_counted(parts):
     store.failPlays = True
     core.realPlayed("rps", "Mozilla/5.0", "1.2.3.4")
     assert lines == ["could not count a real play of rps: disk full"]
+
+
+def test_a_report_counts_each_thing_once_per_visitor(parts):
+    core, store, lines = parts
+
+    def report(text, client="1.2.3.4"):
+        core.realPlayed("tidewater", "Mozilla/5.0", client, text)
+
+    report("from=hall&visit=new")
+    report("from=hall&visit=new")  # another tab
+    report("from=hall&visit=new&minutes=1")
+    report("from=hall&visit=new&minutes=1")
+    report("from=hall&visit=new&minutes=5")
+    report("from=hall&visit=new&reached=first-reset")
+    report("from=hall&visit=new&reached=first-reset")
+    report("from=direct&visit=week", client="5.6.7.8")
+    report("", client="9.9.9.9")  # asked not to be tracked: a real play and nothing else
+    assert list(store.history("tidewater").values()) == [
+        {
+            "real": 3,
+            "from": {"hall": 1, "direct": 1},
+            "visit": {"new": 1, "week": 1},
+            "minutes": {"1": 1, "5": 1},
+            "reached": {"first-reset": 1},
+        }
+    ]
+    assert core.reporter.events == [] and lines == []
+
+
+def test_a_length_after_midnight_or_a_restart_is_a_whole_play(parts):
+    # The first report of the day seen here is "15 minutes": the player is
+    # playing today, and has passed 1 and 5 minutes.
+    core, store = parts[:2]
+    core.realPlayed("tidewater", "Mozilla/5.0", "1.2.3.4", "from=site&visit=older&minutes=15")
+    (totals,) = store.history("tidewater").values()
+    assert totals["real"] == 1 and totals["minutes"] == {"1": 1, "5": 1, "15": 1}
+
+
+@pytest.mark.parametrize("agent", [None, "curl/8.0", "arcade-watch"])
+def test_what_is_not_a_person_reports_nothing(parts, agent):
+    core, store = parts[:2]
+    core.realPlayed("tidewater", agent, "1.2.3.4", "from=hall&minutes=5&reached=first-reset")
+    assert store.history("tidewater") == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "from=hall/../x&visit=dan&minutes=7&reached=not-listed",
+        "from=&visit=&minutes=-1&reached=",
+        "who=dan&id=123",
+        "&".join("a%d=1" % n for n in range(50)) + "&from=hall",
+        "\ufffd\ufffd=%ff",
+        "minutes=1.0",
+    ],
+)
+def test_only_listed_words_are_kept(parts, text):
+    core, store = parts[:2]
+    core.realPlayed("tidewater", "Mozilla/5.0", "1.2.3.4", text)
+    assert list(store.history("tidewater").values()) == [{"real": 1}]
+
+
+def test_a_milestone_belongs_to_its_game(parts):
+    core, store = parts[:2]
+    core.realPlayed("rps", "Mozilla/5.0", "1.2.3.4", "reached=first-reset")
+    assert list(store.history("rps").values()) == [{"real": 1}]
