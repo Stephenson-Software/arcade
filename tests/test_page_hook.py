@@ -68,6 +68,11 @@ def test_the_slug_is_escaped():
     assert b'content="&lt;i&gt;&quot;"' in page and b"<i>" not in page
 
 
+def test_a_game_with_words_on_its_canvas_names_a_corner():
+    game = types.SimpleNamespace(slug="forward-one", title="Forward One")
+    assert page_hook.headTags(game, b"").count(b'back-link.js" data-arcade-game="forward-one" data-arcade-corner="top right"></script>') == 1
+
+
 def test_a_page_over_the_cap_is_served_as_stored(tmp_path):
     path = tmp_path / "index.html"
     path.write_bytes(b"<head></head>" + b"x" * 100)

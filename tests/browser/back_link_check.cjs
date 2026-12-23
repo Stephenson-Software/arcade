@@ -16,12 +16,13 @@ const HALL = "https://play.danielstephenson.dev/hall/?at=rps";
 const TAG = '<script defer src="/__arcade__/back-link.js" data-arcade-game="rps"></script>';
 const corner = (css, html) => `<div style="position:fixed;${css};width:130px;height:50px">${html}</div>`;
 const button = (css) => corner(css, '<button style="width:130px;height:50px">Go</button>');
+const BARS = ["top", "bottom"].map((edge) => `<button style="position:fixed;${edge}:0;left:0;width:100%;height:60px">Go</button>`).join("");
 const CORNERS = ["top:0;left:0", "top:0;right:0", "bottom:0;left:0", "bottom:0;right:0"];
 
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined});
   let failed = 0;
-  const check = async (name, {body = "<canvas></canvas>", head = "", referer, framed = false}, test) => {
+  const check = async (name, {body = "<canvas></canvas>", head = "", tag = TAG, referer, framed = false}, test) => {
     const context = await browser.newContext({viewport: {width: 390, height: 844}});
     const page = await context.newPage();
     const errors = [];
@@ -29,7 +30,7 @@ const CORNERS = ["top:0;left:0", "top:0;right:0", "bottom:0;left:0", "bottom:0;r
     await context.route("**/*", (route) => {
       const url = route.request().url();
       if (url.endsWith("back-link.js")) return route.fulfill({contentType: "text/javascript", body: SCRIPT});
-      const html = url === GAME ? `<!doctype html><head>${head}${TAG}</head><body>${body}</body>`
+      const html = url === GAME ? `<!doctype html><head>${head}${tag}</head><body>${body}</body>`
         : `<!doctype html><body>${framed ? `<iframe src="${GAME}"></iframe>` : ""}</body>`;
       return route.fulfill({contentType: "text/html", body: html});
     });
@@ -39,8 +40,8 @@ const CORNERS = ["top:0;left:0", "top:0;right:0", "bottom:0;left:0", "bottom:0;r
       const frame = framed ? page.frames()[1] : page;
       const links = () => frame.$$eval("[data-arcade-back]", (all) => all.map((a) => {
         const r = a.getBoundingClientRect();
-        return {text: a.textContent, href: a.href, shown: getComputedStyle(a).visibility === "visible",
-          left: r.left < 195, top: r.top < 400, right: r.right, bottom: r.bottom};
+        return {text: a.textContent, name: a.getAttribute("aria-label"), href: a.href, shown: getComputedStyle(a).visibility === "visible",
+          x: r.left, y: r.top, left: r.left < 195, top: r.top < 400, right: r.right, bottom: r.bottom};
       }));
       await test(await links(), page, links);
       assert.deepStrictEqual(errors, []);
@@ -56,6 +57,8 @@ const CORNERS = ["top:0;left:0", "top:0;right:0", "bottom:0;left:0", "bottom:0;r
     assert.deepStrictEqual([a.text, a.href, a.shown, more.length], ["\u2190 All games", LIST, true, 0]);
     assert(a.left && a.top && a.right <= 108 && a.bottom <= 44, "P32 keeps 108 x 44 px clear");
   });
+  await check("a corner known to be clear comes first", {tag: TAG.replace("<script", '<script data-arcade-corner="top right"')},
+    ([a]) => assert.deepStrictEqual([a.left, a.top], [false, true]));
   await check("a visitor from the hall goes back to the cabinet",
     {referer: "https://play.danielstephenson.dev/hall/"}, ([a]) => {
       assert.deepStrictEqual([a.text, a.href], ["\u2190 Arcade", HALL]);
@@ -73,10 +76,20 @@ const CORNERS = ["top:0;left:0", "top:0;right:0", "bottom:0;left:0", "bottom:0;r
   await check("words that ignore the pointer count",
     {body: corner(CORNERS[0] + ";pointer-events:none", "A note for the player")},
     ([a]) => assert.deepStrictEqual([a.left, a.top], [false, true]));
-  await check("words give way when every corner is taken",
+  await check("with every corner taken, an arrow alone goes in a gap between them",
     {body: button(CORNERS[0]) + CORNERS.slice(1).map((c) => corner(c, "Some words to read here")).join("")},
-    ([a]) => assert.deepStrictEqual([a.shown, a.left, a.top], [true, false, true]));
-  await check("a control is never covered", {body: CORNERS.map(button).join("")},
+    ([a]) => assert.deepStrictEqual([a.shown, a.text, a.name, a.top, a.x >= 130 && a.right <= 260], [true, "\u2190", "All games", true, true]));
+  await check("an arrow alone is used in a corner too small for the words",
+    {body: ["top", "bottom"].map((edge) => `<button style="position:fixed;${edge}:0;left:50px;right:50px;height:60px">Go</button>`).join("")},
+    ([a]) => assert.deepStrictEqual([a.shown, a.text, a.left, a.top], [true, "\u2190", true, true]));
+  await check("the game's name is the last to be covered", {
+    body: '<h1 style="position:fixed;inset:0 0 auto 0;margin:0;font-size:44px;line-height:60px;height:180px;overflow:hidden;word-break:break-all">' +
+      "THENAME".repeat(20) + '</h1><div style="position:fixed;inset:180px 0 0 0;overflow:hidden;font-size:14px;line-height:20px;word-break:break-all">' +
+      "smallwords".repeat(400) + "</div>",
+  }, ([a]) => assert.deepStrictEqual([a.shown, a.y >= 180], [true, true]));
+  await check("a side of the screen is used when its top and bottom are taken",
+    {body: BARS}, ([a]) => assert.deepStrictEqual([a.shown, a.text, a.y >= 60 && a.bottom <= 784], [true, "\u2190", true]));
+  await check("a control is never covered", {body: '<button style="position:fixed;inset:0;width:100%;height:100%">Go</button>'},
     ([a]) => assert.strictEqual(a.shown, false));
   await check("the first press takes it away, for good", {}, async (_, page, links) => {
     await page.keyboard.press("Tab");

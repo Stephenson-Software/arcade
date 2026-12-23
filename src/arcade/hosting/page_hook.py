@@ -7,10 +7,10 @@ the sending).
 
 To add something to every game page:
 
-  a script   put <name>.js in src/arcade/page/ and add <name> to MODULES. It
-             is served at ROUTE + "<name>.js" on every game's host and loaded
-             with `defer`; the game's slug is in its tag's data-arcade-game
-             attribute (document.currentScript.dataset.arcadeGame).
+  a script   put <name>.js in src/arcade/page/ and add <name> to MODULES,
+             which serves it at ROUTE + "<name>.js" on every game's host, and
+             its tag to scriptTags(). What it needs to know goes in the tag's
+             data-arcade-* attributes (document.currentScript.dataset).
   head tags  return more bytes from headTags(), which gets the Game, the page
              (previewTags() adds og:image only when the page has none) and
              the game's one-line description, if arcade has one.
@@ -26,7 +26,7 @@ import re
 # A reserved directory on every game's host: arcade answers its own names in it
 # and nothing else, so a game's other files are never shadowed.
 ROUTE = "/__arcade__/"
-MODULES = ("back-link", "real-play")
+MODULES = ("back-link", "real-play", "loading")
 
 # The portal's preview picture of each game, 1200x630, drawn there for its own
 # game pages. Linked, not copied: arcade has 64 MB of memory.
@@ -43,6 +43,10 @@ PREVIEW_NAMES = {
     "tic-tac-toe-sdl": "tic-tac-toe-using-sdl",
     "tic-tac-toe-web": "tic-tac-toe-web-app",
 }
+
+# Games that draw words on their canvas where the way back would go, which its
+# script cannot see: the corner to try first instead.
+BACK_LINK_CORNERS = {"forward-one": "top right"}
 
 _SPACE = re.compile(rb"[ \t\r\n\f]*")
 # A tag from its name to its closing ">", with quoted attribute values (which
@@ -103,10 +107,10 @@ def previewTags(game, page, blurb=None):
     values = [("property", "og:type", "website"), ("property", "og:title", game.title)]
     if blurb:
         values += [("name", "description", blurb), ("property", "og:description", blurb)]
-    name = PREVIEW_NAMES.get(game.slug, game.slug)
-    if name and not _has(page, "og:image"):
+    picture = _picture(game)
+    if picture and not _has(page, "og:image"):
         values += [
-            ("property", "og:image", PREVIEW % name),
+            ("property", "og:image", picture),
             ("property", "og:image:width", "1200"),
             ("property", "og:image:height", "630"),
             ("property", "og:image:alt", game.title),
@@ -119,14 +123,40 @@ def previewTags(game, page, blurb=None):
     )
 
 
+def isPygbag(page):
+    """Was `page` built by pygbag, with the elements its loading screen has?"""
+    return b"pythons.js" in page and b'id="infobox"' in page
+
+
+def _scriptTag(name, defer=True, **data):
+    """A tag for one of arcade's scripts; data-arcade-* attributes with no value are left out."""
+    attributes = "".join(
+        ' data-arcade-%s="%s"' % (key, html.escape(value, quote=True)) for key, value in data.items() if value
+    )
+    return '<script%s src="%s%s.js"%s></script>' % (" defer" if defer else "", ROUTE, name, attributes)
+
+
+def _picture(game):
+    """The address of the portal's picture of `game`, or None."""
+    name = PREVIEW_NAMES.get(game.slug, game.slug)
+    return PREVIEW % name if name else None
+
+
+def scriptTags(game, page):
+    tags = [
+        _scriptTag("back-link", game=game.slug, corner=BACK_LINK_CORNERS.get(game.slug)),
+        _scriptTag("real-play", game=game.slug),
+    ]
+    if isPygbag(page):
+        # Not deferred: it covers pygbag's own loading screen from the start.
+        tags.append(_scriptTag("loading", defer=False, title=game.title, picture=_picture(game)))
+    return "".join(tags)
+
+
 def headTags(game, page, blurb=None):
     """The bytes arcade adds to `game`'s page."""
-    slug = html.escape(game.slug, quote=True)
-    scripts = "".join(
-        '<script defer src="%s%s.js" data-arcade-game="%s"></script>' % (ROUTE, name, slug) for name in MODULES
-    )
     # Character references, so the page's own encoding does not matter.
-    return (previewTags(game, page, blurb) + scripts).encode("ascii", "xmlcharrefreplace")
+    return (previewTags(game, page, blurb) + scriptTags(game, page)).encode("ascii", "xmlcharrefreplace")
 
 
 def inject(game, page, blurb=None):
