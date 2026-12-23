@@ -16,7 +16,10 @@ class PlayCounter(Protocol):
                   apart from the plays above; OSError likewise.
     realDaily(slug) -> {"YYYY-MM-DD": n} real plays per UTC day.
 
-    Both may touch disk and block; both must be thread-safe.
+    addDetails(slug, marks) counts one more of each (breakdown, name) in
+                  `marks` today (arcade.hosting.details); OSError likewise.
+
+    All may touch disk and block; all must be thread-safe.
     """
 
     def plays(self, slug):
@@ -29,4 +32,7 @@ class PlayCounter(Protocol):
         ...
 
     def realDaily(self, slug):
+        ...
+
+    def addDetails(self, slug, marks):
         ...

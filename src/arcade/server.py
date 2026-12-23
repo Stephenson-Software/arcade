@@ -51,6 +51,7 @@ from arcade.web.routes import makeHandler
 __all__ = ["Arcade", "Config", "ISOLATION_HEADERS", "Server", "byteRange", "log", "makeHandler", "makeServer"]
 
 MAX_REAL_VISITS = 20000  # a day, about 2 MB; beyond it real plays are not counted
+MAX_MARKS = 40000  # a day, about 4 MB: the lengths and milestones those plays reach
 
 
 def log(message):
@@ -74,6 +75,8 @@ class Arcade(object):
         # The same rule for real plays, in its own set so they cannot use up
         # the page plays' room.
         self.realVisits = visits.Visits(maxKeys=MAX_REAL_VISITS)
+        # And for what those plays go on to reach.
+        self.markVisits = visits.Visits(maxKeys=MAX_MARKS)
         # arcade's copy of the Pygame runtime, if it has one.
         self.pygbag = pygbag.Runtime(config.pygbagDir, "https://%s" % config.domain)
         # Index pages with the page hook applied, and the hook's scripts.
@@ -89,6 +92,7 @@ class Arcade(object):
             notes=self.remote,
             visits=self.visits,
             realVisits=self.realVisits,
+            markVisits=self.markVisits,
             log=log,
             reporter=reporter,
         )

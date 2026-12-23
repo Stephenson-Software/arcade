@@ -22,6 +22,17 @@ All notable changes to this project are documented in this file. The format is b
   or touch press or gamepad button. It is kept apart from plays, is not served or used for ordering, and
   is read with `python -m arcade real-plays`.
 
+- Daily totals of what a real play goes on to do: 1, 5 and 15 minutes of play, where the page was opened
+  from, whether the browser had played the game before, and milestones a game announces and
+  `milestones.json` lists. No identifier, nothing served; Do Not Track and Global Privacy Control turn
+  it off.
+- Every day's totals are kept for good in `.play-history-<year>.json`, beside the 35-day counts.
+- `POST /numbers` on the internal hostname: a page of current numbers for the owner, which arcade-social shows
+  to a signed-in operator. No public host answers it.
+- `python -m arcade weekly-report`: each game's week beside the one before, as an HTML page; with
+  `export-plays` for its numbers and `check-milestones` for the new file.
+- The hall tells a game that it sent the visitor.
+
 ### Changed
 
 - Clearer hall clips for Belfry Bats, Casework, Mimicking Animation, SimpleFight and Slow Printer.

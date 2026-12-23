@@ -9,6 +9,7 @@ import hmac
 import re
 
 from arcade import bundle
+from arcade.hosting import details
 from arcade.hosting.model import Denied, Deployed, Rejected
 from arcade.hosting.ports.version_store import VERSION_PATTERN, NoSuchVersion, VersionExists
 
@@ -53,10 +54,26 @@ class Hosting(object):
     notes     ReleaseNotes    "what's new" per current version
     visits    arcade.visits.Visits (in memory: who has played today)
     realVisits  the same, for real plays (the page's first input)
+    markVisits  the same, for what a play goes on to reach
+    milestones  Milestones    each game's milestones
     log       a callable taking one line for the server's log
     """
 
-    def __init__(self, domain, catalog, versions, counter, reporter, notes, visits, realVisits, maxUploadBytes, log):
+    def __init__(
+        self,
+        domain,
+        catalog,
+        versions,
+        counter,
+        reporter,
+        notes,
+        visits,
+        realVisits,
+        markVisits,
+        milestones,
+        maxUploadBytes,
+        log,
+    ):
         self.domain = domain
         self.catalog = catalog
         self.versions = versions
@@ -65,6 +82,8 @@ class Hosting(object):
         self.notes = notes
         self.visits = visits
         self.realVisits = realVisits
+        self.markVisits = markVisits
+        self.milestones = milestones
         self.maxUploadBytes = maxUploadBytes
         self._log = log
 
@@ -128,14 +147,25 @@ class Hosting(object):
             self._log("could not count a play of %s: %s" % (slug, e))
         self.reporter.report("page-served", tags={"slug": slug})
 
-    def realPlayed(self, slug, userAgent, client=None):
-        """A person pressed something in the game (the page hook's report):
-        count it by the same rule as `played`, in its own daily count. Only
-        measured: it is not in the API, the ranking or trace."""
-        if not self._firstToday(self.realVisits, slug, userAgent, client):
-            return
+    def realPlayed(self, slug, userAgent, client=None, report=""):
+        """A person pressed something in the game, or played on (the page
+        hook's `report`, arcade.hosting.details): count the real play by the
+        same rule as `played`, and each thing the report says at most once
+        per visitor per game per UTC day. Only measured: none of it is in the
+        API, the ranking or trace."""
+        said = details.parse(report, self.milestones.of(slug))
+        marks = []
         try:
-            self.counter.addRealPlay(slug)
+            if self._firstToday(self.realVisits, slug, userAgent, client):
+                marks += said.onArrival()
+                self.counter.addRealPlay(slug)
+            marks += [
+                mark
+                for mark in said.later()
+                if self._firstToday(self.markVisits, "%s %s %s" % ((slug,) + mark), userAgent, client)
+            ]
+            if marks:
+                self.counter.addDetails(slug, marks)
         except OSError as e:
             self._log("could not count a real play of %s: %s" % (slug, e))
 

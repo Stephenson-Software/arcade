@@ -26,6 +26,7 @@ class FakeStore(object):
         self.counts = {}
         self.failPlays = False
         self.realCounts = {}
+        self.details = {}
 
     def current(self, slug):
         return self.currents.get(slug)
@@ -66,6 +67,20 @@ class FakeStore(object):
         today = utcToday().isoformat()
         days[today] = days.get(today, 0) + 1
 
+    def addDetails(self, slug, marks):
+        if self.failPlays:
+            raise OSError("disk full")
+        days = self.details.setdefault(slug, {}).setdefault(utcToday().isoformat(), {})
+        for kind, name in marks:
+            parts = days.setdefault(kind, {})
+            parts[name] = parts.get(name, 0) + 1
+
+    def history(self, slug):
+        days = {day: dict(totals) for day, totals in self.details.get(slug, {}).items()}
+        for day, n in self.realDaily(slug).items():
+            days.setdefault(day, {})["real"] = n
+        return days
+
     def realDaily(self, slug):
         return dict(self.realCounts.get(slug, {}))
 
@@ -88,6 +103,16 @@ class FakeNotes(object):
 
     def notes(self, slug, repo, current):
         return self.known.get((slug, current))
+
+
+class FakeMilestones(object):
+    """Milestones from a dict: slug -> ids."""
+
+    def __init__(self, games=None):
+        self.games = dict(games or {})
+
+    def of(self, slug):
+        return tuple(self.games.get(slug, ()))
 
 
 class FakeVisits(object):

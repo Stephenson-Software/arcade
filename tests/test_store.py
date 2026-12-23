@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from arcade.store import DAILY_DAYS, NoSuchVersion, Store, VersionExists
+from arcade.store import DAILY_DAYS, NoSuchVersion, Store, VersionExists, utcToday
 from helpers import bundleFiles
 
 
@@ -280,7 +280,11 @@ def test_a_failed_counter_write_keeps_the_count_and_leaves_no_temporary(tmp_path
         store.addPlay("cave")
     monkeypatch.undo()
     assert store.plays("cave") == 1
-    assert sorted(os.listdir(str(tmp_path / "cave"))) == [".plays-daily", "plays"]
+    assert sorted(os.listdir(str(tmp_path / "cave"))) == [
+        ".play-history-%d.json" % utcToday().year,
+        ".plays-daily",
+        "plays",
+    ]
 
 
 def test_a_failed_static_write_leaves_nothing_behind(tmp_path, monkeypatch):

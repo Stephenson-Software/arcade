@@ -984,6 +984,17 @@
     el.style.backgroundImage = c.poster ? `url("${c.poster}")` : "none";
     $("fade").style.backgroundColor = `rgb(${tone})`;
   }
+  // Go to a game's own page, telling it that the hall sent the visitor (the
+  // page's policy alone gives only the origin, which the list page shares).
+  function goToGame(href, target) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.target = target || "";
+    a.referrerPolicy = "no-referrer-when-downgrade";
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
   function loadFrame(c) {
     const token = ++frameToken, fr = $("player-frame"), el = $("player");
     el.style.opacity = "0";
@@ -1023,7 +1034,7 @@
         startPadLoop();
         if (padSeen) toast("Hold B (or press View) to come back to the hall");
       } else if (e === "unload-frame") unloadFrame();
-      else if (e === "navigate") location.assign(playing.url);
+      else if (e === "navigate") goToGame(playing.url);
       else if (e === "switch") location.assign(switchUrl(playing));
       else if (e === "idle") {
         state.lastBack = playing ? playing.slug : null;
@@ -1093,7 +1104,7 @@
     f.hidden = false;
     f.classList.add("leaving");
     requestAnimationFrame(() => { f.style.opacity = "1"; });
-    setTimeout(() => { (window.top || window).location.assign(href); }, reducedMotion ? 120 : 260);
+    setTimeout(() => { goToGame(href, "_top"); }, reducedMotion ? 120 : 260);
   });
   // Back to this page from a game it navigated to (the bfcache): standing again.
   window.addEventListener("pageshow", (e) => {

@@ -28,6 +28,7 @@ class Config(object):
         remoteFetch="off",
         pageHook="on",
         pygbagDir="",
+        milestonesPath="",
     ):
         self.domain = domain.lower().strip(".")
         self.dataDirectory = dataDirectory
@@ -62,6 +63,8 @@ class Config(object):
         self.pageHook = pageHook == "on"
         # arcade's copy of the Pygame runtime (arcade.pygbag); empty: none.
         self.pygbagDir = pygbagDir
+        # Each game's milestones (arcade.milestones); a missing file: none.
+        self.milestonesPath = milestonesPath
         self.maxUploadBytes = maxUploadBytes
         self.keep = keep
         # The name other containers reach arcade by. Only a request addressed
@@ -83,6 +86,7 @@ class Config(object):
             remoteFetch=environ.get("ARCADE_REMOTE", "on"),
             pageHook=environ.get("ARCADE_PAGE_HOOK", "on"),
             pygbagDir=environ.get("ARCADE_PYGBAG", ""),
+            milestonesPath=environ.get("ARCADE_MILESTONES", "/config/milestones.json"),
             maxUploadBytes=int(environ.get("ARCADE_MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES)),
             keep=int(environ.get("ARCADE_KEEP_VERSIONS", "5")),
             internalHost=environ.get("ARCADE_INTERNAL_HOST", "arcade"),

@@ -9,6 +9,7 @@ from arcade.web.exchange import Exchange
 from arcade.web.front import FrontPages
 from arcade.web.games import GameSite
 from arcade.web.hall import HallPages
+from arcade.web.numbers import NumbersPage
 from arcade.web.reads import GameReads
 from arcade.web.runtime import RuntimeSite
 from arcade.web.uploads import Uploads
@@ -28,6 +29,7 @@ class Routes(object):
         self.games = GameSite(arcade)
         self.front = FrontPages(arcade)
         self.hall = HallPages(arcade)
+        self.numbers = NumbersPage(arcade)
         self.reads = GameReads(arcade)
         self.runtime = RuntimeSite(arcade)
         self.uploads = Uploads(arcade)
@@ -70,7 +72,8 @@ class Routes(object):
         self.games.game(x, game, path)
 
     def _internal(self, x, path, read):
-        """ARCADE_INTERNAL_HOST: the routers Traefik polls."""
+        """ARCADE_INTERNAL_HOST: the routers Traefik polls, and the numbers
+        page arcade-social asks for."""
         if read and path == "/traefik/dynamic.json":
             document = routers.providerDocument(
                 self.arcade.hosting.games(),
@@ -79,6 +82,8 @@ class Routes(object):
                 middlewares=self.arcade.config.traefikMiddlewares,
             )
             x.json(200, document)
+        elif x.command == "POST" and path == "/numbers":
+            self.numbers.page(x)
         else:
             if not read:
                 x.drain()

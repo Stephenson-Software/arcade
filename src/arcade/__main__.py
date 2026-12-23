@@ -7,14 +7,18 @@
     python -m arcade check-registry games.yaml [--domain ...]
     python -m arcade hash-token            (reads the token from stdin)
     python -m arcade real-plays [--data /data] [--days 35]
+    python -m arcade check-milestones --registry games.yaml --milestones milestones.json
+    python -m arcade export-plays          (every game's daily totals, as JSON)
+    python -m arcade weekly-report --plays plays.json [--social social.json] --out DIRECTORY
 """
 
 import argparse
 import datetime
+import json
 import os
 import sys
 
-from arcade import __version__, registry, routers
+from arcade import __version__, milestones, playexport, registry, routers, weekly
 from arcade.hosting import hashToken
 from arcade.server import Arcade, Config, log, makeServer
 from arcade.store import DAILY_DAYS, Store, utcToday
@@ -135,6 +139,58 @@ def realPlaysCommand(arguments):
     return 0
 
 
+def exportPlaysCommand(arguments):
+    """Every game's daily totals as JSON, for the weekly report."""
+    if not os.path.isdir(arguments.data):
+        print("export-plays: no data directory at %s" % arguments.data, file=sys.stderr)
+        return 1
+    store = Store(arguments.data)
+    loaded = registry.load(arguments.registry, domain=arguments.domain)
+    listed = milestones.load(arguments.milestones) if os.path.exists(arguments.milestones) else {}
+    now = datetime.datetime.now(datetime.timezone.utc)
+    export = playexport.document(loaded, store.history, lambda slug: listed.get(slug, ()), now, arguments.days)
+    print(json.dumps(export, sort_keys=True))
+    return 0
+
+
+def checkMilestonesCommand(arguments):
+    """Validate milestones.json, and that every game in it is registered."""
+    loaded = registry.load(arguments.registry, domain=arguments.domain)
+    listed = milestones.load(arguments.milestones)
+    unknown = sorted(slug for slug in listed if loaded.get(slug) is None)
+    if unknown:
+        print("%s: not in the registry: %s" % (arguments.milestones, ", ".join(unknown)), file=sys.stderr)
+        return 1
+    print("%s: %d game(s) OK" % (arguments.milestones, len(listed)))
+    return 0
+
+
+def weeklyReportCommand(arguments):
+    """The two exports -> <out>/<monday>.html, and a summary on stdout."""
+
+    def read(path):
+        with open(path, "r", encoding="utf-8") as source:
+            export = json.load(source)
+        if export.get("format") != 1:
+            raise ValueError("%s is not an export this version reads" % path)
+        return export
+
+    monday = weekly.weekOf(arguments.week) if arguments.week else weekly.lastWeek(utcToday())
+    try:
+        plays, social = read(arguments.plays), read(arguments.social) if arguments.social else None
+    except ValueError as e:
+        print("weekly-report: %s" % e, file=sys.stderr)
+        return 1
+    report = weekly.compile(plays, social, monday)
+    os.makedirs(arguments.out, exist_ok=True)
+    path = os.path.join(arguments.out, "%s.html" % monday)
+    with open(path, "w", encoding="utf-8") as out:
+        out.write(weekly.page(report))
+    sys.stdout.write(weekly.text(report))
+    print(path)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="arcade", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version="arcade " + __version__)
@@ -165,6 +221,29 @@ def main(argv=None):
     compare.add_argument("--data", default=os.environ.get("ARCADE_DATA", "/data"), help="the data directory")
     compare.add_argument("--days", type=int, default=DAILY_DAYS, help="how many days back (default: %(default)s)")
 
+    export = commands.add_parser("export-plays", help="every game's daily totals as JSON")
+    export.add_argument("--data", default=os.environ.get("ARCADE_DATA", "/data"), help="the data directory")
+    export.add_argument(
+        "--days", type=int, default=playexport.DAYS, help="how many days, today included (default: %(default)s)"
+    )
+    checkMilestones = commands.add_parser("check-milestones", help="validate milestones.json")
+    for command in (export, checkMilestones):
+        command.add_argument(
+            "--registry", default=os.environ.get("ARCADE_REGISTRY", "/config/games.yaml"), help=REGISTRY_HELP
+        )
+        command.add_argument("--domain", default=DEFAULT_DOMAIN, help=DOMAIN_HELP)
+        command.add_argument(
+            "--milestones", default=os.environ.get("ARCADE_MILESTONES", "/config/milestones.json")
+        )
+
+    report = commands.add_parser("weekly-report", help="compare each game's week with the one before")
+    report.add_argument("--plays", required=True, metavar="FILE", help="what export-plays printed")
+    report.add_argument("--social", metavar="FILE", help="what arcade-social's export-activity printed")
+    report.add_argument(
+        "--week", type=datetime.date.fromisoformat, metavar="DAY", help="any day of it (default: last week)"
+    )
+    report.add_argument("--out", required=True, metavar="DIRECTORY")
+
     arguments = parser.parse_args(argv)
     handlers = {
         "serve": serve,
@@ -173,10 +252,13 @@ def main(argv=None):
         "check-registry": checkRegistry,
         "hash-token": hashTokenCommand,
         "real-plays": realPlaysCommand,
+        "export-plays": exportPlaysCommand,
+        "check-milestones": checkMilestonesCommand,
+        "weekly-report": weeklyReportCommand,
     }
     try:
         return handlers[arguments.command](arguments)
-    except (registry.RegistryError, OSError) as e:
+    except (registry.RegistryError, milestones.MilestonesError, OSError) as e:
         print("arcade: %s" % e, file=sys.stderr)
         return 1
 
