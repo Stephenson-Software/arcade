@@ -643,12 +643,17 @@ arcade keeps no access log (`log_message` is a no-op) and stores no IP address o
 python3 -m pytest              # Python 3.8+, standard library only (pytest to run the tests)
 ```
 
-The server is laid out as ports and adapters. `src/arcade/server.py` is the HTTP adapter: it parses
-requests, streams files and maps outcomes to responses. The hosting policy behind it lives in
+The server is laid out as ports and adapters. `src/arcade/server.py` holds the running server's state and
+starts it; the settings are in `src/arcade/config.py`. The web layer is `src/arcade/web/`: `routes.py` says
+which area answers a request, each area has a file (`games`, `front`, `hall`, `reads`, `uploads`, `walks`,
+`runtime`), and `exchange.py` reads requests and writes responses for all of them. Its own ports (the clock,
+the random choice, fetched pictures, the walk log, the Pygame runtime) and how to add an address are in
+`src/arcade/web/__init__.py`; `tests/test_web_architecture.py` fails if an area reaches past them.
+The hosting policy behind it lives in
 `src/arcade/hosting/`:
 
 ```
-server.py (HTTP) -> hosting/service.py (wiring) -> hosting/core.py (policy, no I/O)
+web/ (HTTP) -> server.py (state) -> hosting/service.py (wiring) -> hosting/core.py (policy, no I/O)
                                                        -> hosting/ports/* <- adapters
 ```
 

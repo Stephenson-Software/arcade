@@ -442,7 +442,7 @@ def test_reads_are_capped_at_the_chunk_size(arcade, monkeypatch):
         handle = realOpen(path, mode, *args, **kwargs)
         return Spy(handle) if str(path).endswith("game.wasm") and "b" in mode else handle
 
-    monkeypatch.setattr("arcade.server.open", spyOpen, raising=False)
+    monkeypatch.setattr("arcade.web.exchange.open", spyOpen, raising=False)
     response, data = _get(arcade, "/pkg/game.wasm")
     assert data == WASM
     assert sizes and all(0 < size <= precompress.CHUNK_BYTES for size in sizes), sizes
