@@ -72,7 +72,19 @@ its own scripts before the page's first script, or at the end of its head:
   portal's, `https://danielstephenson.dev/og/<name>.png`, linked and not copied. A game the portal names
   differently from its slug goes in `PREVIEW_NAMES` in `src/arcade/hosting/page_hook.py`.
 
-`tests/browser/back_link_check.cjs` checks the link in a real browser.
+`tests/browser/back_link_check.cjs` checks the link in a real browser. The link looks for a free corner, then
+for room for an arrow alone along the edges; when there is none it covers the smallest words, never a control.
+A game that draws words on its canvas, which the script cannot see, names a clear corner in
+`BACK_LINK_CORNERS` in the same file.
+
+**Pygame games** (built with pygbag) get two more things:
+
+- **A loading screen** (`loading.js`) with the game's picture and how far the download is, in place of
+  pygbag's own. `tests/browser/loading_check.cjs` checks it.
+- **arcade's own copy of the Pygame runtime** (`src/arcade/pygbag.py`, downloaded by `fetch_pygbag.py`), at `/runtime/pygbag/` on the arcade's
+  host, for every such game. The Docker build fetches it (about 23 MB, checked by SHA-256) and
+  `ARCADE_PYGBAG` names its directory. With no copy, or for a game built with another pygbag release, the
+  page keeps loading the runtime from pygame-web.github.io. A file the copy does not hold is redirected there.
 
 Only the response changes; the stored bundle, and so `/api/games/<slug>/bundle`, is untouched. Such a
 page is compressed by arcade with gzip (its stored `.br`/`.gz` copies no longer match it), and its
@@ -558,6 +570,7 @@ change that removes that container's router, or Traefik will see two routers for
 | `ARCADE_TRACE_PROGRAM` | `arcade` |
 | `ARCADE_INTERNAL_HOST` | `arcade` (the only host that may read `/traefik/dynamic.json`) |
 | `ARCADE_TRAEFIK_SERVICE` | `arcade@docker` |
+| `ARCADE_PYGBAG` | `/app/pygbag` in the image, unset otherwise: the directory of arcade's copy of the Pygame runtime ([The page hook](#the-page-hook)); unset or incomplete, Pygame games load it from the original site |
 | `ARCADE_REMOTE` | `on`: look up trailer stills and release notes in the background ([Looked up elsewhere](#looked-up-elsewhere)); `off` never does (what is cached is still shown) |
 | `ARCADE_HALL_EMBED` | `off` (games open as their own page) or `on` (in a frame over the hall; needs the games' `frame-ancestors` to allow `play.<base>`) |
 | `ARCADE_TRAEFIK_MIDDLEWARES` | `secure-headers@file` (comma-separated; the gateway sets a set that lets the portal frame games) |

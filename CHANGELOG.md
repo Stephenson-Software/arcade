@@ -7,8 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- A loading screen for the Pygame games: the game's picture and a progress bar instead of blue on green.
+- arcade's own copy of the Pygame runtime, fetched and checked when the image is built and shared by every
+  Pygame game, so they no longer depend on another site and a browser downloads the runtime once.
 - A way back on every game's opening screen: a small link to the hall for a visitor who came from it, to
-  the list of games for everyone else. It avoids the game's controls and goes at the first press. A game
+  the list of games for everyone else. It avoids the game's controls, keeps off the game's name (as an
+  arrow alone where there is no room for words) and goes at the first press. A game
   with an arcade link of its own keeps that one.
 - Link previews for games that had none: a title, a description and the portal's picture, added to the
   page as it is served. Tags a game sets itself are left alone.

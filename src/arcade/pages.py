@@ -46,9 +46,10 @@ class Page(object):
 
 
 class Pages(object):
-    def __init__(self, maxPageBytes=MAX_PAGE_BYTES, maxCacheBytes=MAX_CACHE_BYTES):
+    def __init__(self, maxPageBytes=MAX_PAGE_BYTES, maxCacheBytes=MAX_CACHE_BYTES, runtime=None):
         self.maxPageBytes = maxPageBytes
         self.maxCacheBytes = maxCacheBytes
+        self.runtime = runtime  # arcade.pygbag.Runtime, or None to leave addresses alone
         self._lock = threading.Lock()
         self._cache = {}
         self._size = 0
@@ -72,6 +73,8 @@ class Pages(object):
         if len(stored) > self.maxPageBytes:
             return None
         body = page_hook.inject(game, stored, blurb)
+        if self.runtime is not None and body is not stored:
+            body = self.runtime.localise(body)
         page = None if body is stored else Page(body)
         cost = 0 if page is None else len(page.body) + len(page.gzipped)
         with self._lock:

@@ -49,7 +49,7 @@ import sys
 import tempfile
 from urllib.parse import parse_qs, unquote, urlparse
 
-from arcade import __version__, activity, bundle, filters, hall, hosting, landing, pages, precompress, remote, routers, visits, walks
+from arcade import __version__, activity, bundle, filters, hall, hosting, landing, pages, precompress, pygbag, remote, routers, visits, walks
 from arcade.hosting import page_hook
 
 INDEX_PATHS = ("/", "/play", "/play/", "/index.html")
@@ -127,6 +127,7 @@ class Config(object):
         hallEmbed="off",
         remoteFetch="off",
         pageHook="on",
+        pygbagDir="",
     ):
         self.domain = domain.lower().strip(".")
         self.dataDirectory = dataDirectory
@@ -157,6 +158,8 @@ class Config(object):
         if pageHook not in ("on", "off"):
             raise ValueError("ARCADE_PAGE_HOOK must be on or off, not %r" % pageHook)
         self.pageHook = pageHook == "on"
+        # arcade's copy of the Pygame runtime (arcade.pygbag); empty: none.
+        self.pygbagDir = pygbagDir
         self.maxUploadBytes = maxUploadBytes
         self.keep = keep
         # The name other containers reach arcade by. Only a request addressed
@@ -177,6 +180,7 @@ class Config(object):
             hallEmbed=environ.get("ARCADE_HALL_EMBED", "off"),
             remoteFetch=environ.get("ARCADE_REMOTE", "on"),
             pageHook=environ.get("ARCADE_PAGE_HOOK", "on"),
+            pygbagDir=environ.get("ARCADE_PYGBAG", ""),
             maxUploadBytes=int(environ.get("ARCADE_MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES)),
             keep=int(environ.get("ARCADE_KEEP_VERSIONS", "5")),
             internalHost=environ.get("ARCADE_INTERNAL_HOST", "arcade"),
@@ -203,8 +207,10 @@ class Arcade(object):
         # The same rule for real plays, in its own set so they cannot use up
         # the page plays' room.
         self.realVisits = visits.Visits(maxKeys=MAX_REAL_VISITS)
+        # arcade's copy of the Pygame runtime, if it has one.
+        self.pygbag = pygbag.Runtime(config.pygbagDir, "https://%s" % config.domain)
         # Index pages with the page hook applied, and the hook's scripts.
-        self.pages = pages.Pages()
+        self.pages = pages.Pages(runtime=self.pygbag)
         self.scripts = pages.scripts()
         # Trailer stills and release notes, fetched in the background and
         # kept beside the games (a dot name, so never a slug).
@@ -495,7 +501,7 @@ def makeHandler(arcade):
         def _file(self, slug, version, name, contentType):
             self._stream(arcade.store.filePath(slug, version, name), contentType, '"%s-%s"' % (version, name))
 
-        def _stream(self, path, contentType, etag, extra=(), backfill=True, ranges=False):
+        def _stream(self, path, contentType, etag, extra=(), backfill=True, ranges=False, cache="no-cache"):
             """Send a stored file - or its .br/.gz sibling, if the client
             accepts it - in chunks, never read whole. False if it is missing
             (a 404 has been sent). With `ranges`, an uncompressed file also
@@ -529,7 +535,7 @@ def makeHandler(arcade):
                     headers.append(("Content-Encoding", encoding))
                 if canCompress or encoding is not None or self._hasVariant(path):
                     headers.append(("Vary", "Accept-Encoding"))
-                headers += [("ETag", etag), ("Cache-Control", "no-cache")]
+                headers += [("ETag", etag), ("Cache-Control", cache)]
                 headers += list(extra)
                 if self.headers.get("If-None-Match") == etag:
                     self._notModified(headers)
@@ -589,6 +595,32 @@ def makeHandler(arcade):
                 return
             self._send(200, data, contentType, headers)
 
+        def _pygbag(self, name):
+            """One file of the Pygame runtime, for any game's page. A file or
+            package arcade does not hold is still where it always was."""
+            runtime = arcade.pygbag
+            anyone = ("Access-Control-Allow-Origin", "*")
+            if not runtime.holds(name):
+                elsewhere = runtime.elsewhere(name)
+                if elsewhere is None:
+                    self._text(404, "Not found")
+                else:
+                    self._send(302, headers=(anyone, ("Location", elsewhere)))
+                return
+            contentType, cache = runtime.contentType(name), runtime.cacheControl(name)
+            if name == pygbag.STARTUP:
+                self._send(200, runtime.startup(), contentType, (anyone, ("Cache-Control", cache)))
+                return
+            self._stream(
+                runtime.path(name),
+                contentType,
+                runtime.etag(name),
+                extra=(anyone,),
+                backfill=False,
+                ranges=True,
+                cache=cache,
+            )
+
         # --- API ------------------------------------------------------------
 
         def _api(self, path, read):
@@ -607,6 +639,9 @@ def makeHandler(arcade):
                 return
             if read and (path == "/hall" or path.startswith("/hall/")):
                 self._hall(path)
+                return
+            if read and path.startswith(pygbag.ROUTE):
+                self._pygbag(path[len(pygbag.ROUTE) :])
                 return
             if read and path == "/robots.txt":
                 # API host only, like /version.json: on a game's host the path

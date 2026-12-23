@@ -69,7 +69,7 @@
       "height": "40px", "padding": "0 8px", "border-radius": "8px", "cursor": "pointer",
       "font": "600 13px/40px system-ui, sans-serif", "white-space": "nowrap", "text-decoration": "none",
       "color": "#fff", "background": "rgba(17, 20, 28, 0.78)", "box-shadow": "0 0 0 1px rgba(255, 255, 255, 0.35)",
-      "touch-action": "manipulation", "visibility": "hidden"
+      "touch-action": "manipulation", "visibility": "hidden", "min-width": "40px", "text-align": "center"
     });
     link.addEventListener("focus", function () { style({ "outline": "3px solid #8ab4ff" }); });
     link.addEventListener("blur", function () { style({ "outline": "none" }); });
@@ -80,13 +80,43 @@
     // Of the keys only Enter is the link's; with the focus on it, the rest still play.
     link.addEventListener("keydown", function (e) { if (e.key === "Enter") e.stopPropagation(); });
 
+    // Where it can go, best first: a corner with its words, then a corner as an
+    // arrow alone, then along the edges as an arrow, from the top.
+    var WORDS = link.textContent;
+    var ARROW = "\u2190";
+    var MARGIN = 4, SIZE = 40, STEP = 20; // px
     var CORNERS = [["top", "left"], ["top", "right"], ["bottom", "left"], ["bottom", "right"]];
-    var place = function (corner) {
-      ["top", "right", "bottom", "left"].forEach(function (side) {
-        var value = corner.indexOf(side) < 0 ? "auto" : "calc(4px + env(safe-area-inset-" + side + ", 0px))";
-        link.style.setProperty(side, value, "important");
-      });
+    // A corner arcade knows to be clear on this game's canvas comes first.
+    var known = script.dataset.arcadeCorner;
+    CORNERS.sort(function (a, b) { return (b.join(" ") === known) - (a.join(" ") === known); });
+    var spot = function (edge, side, text, fromEdge, fromSide) {
+      return { edge: edge, side: side, text: text, fromEdge: fromEdge || MARGIN, fromSide: fromSide || MARGIN };
     };
+    var steps = function (length) { // the places along an edge, clear of its corners
+      var found = [];
+      for (var at = MARGIN + STEP; at + SIZE + MARGIN < length; at += STEP) found.push(at);
+      return found;
+    };
+    var places = function () {
+      var inCorners = function (text) { return CORNERS.map(function (c) { return spot(c[0], c[1], text); }); };
+      var along = function (edge) {
+        return steps(window.innerWidth).map(function (x) { return spot(edge, "left", ARROW, MARGIN, x); });
+      };
+      var found = inCorners(WORDS).concat(inCorners(ARROW), along("top"));
+      steps(window.innerHeight).forEach(function (y) {
+        found.push(spot("top", "left", ARROW, y), spot("top", "right", ARROW, y));
+      });
+      return found.concat(along("bottom"));
+    };
+    var place = function (where) {
+      ["top", "right", "bottom", "left"].forEach(function (side) {
+        var px = side === where.edge ? where.fromEdge : side === where.side ? where.fromSide : null;
+        link.style.setProperty(side, px === null ? "auto" : "calc(" + px + "px + env(safe-area-inset-" + side + ", 0px))", "important");
+      });
+      if (link.textContent !== where.text) link.textContent = where.text;
+    };
+    link.setAttribute("aria-label", WORDS.slice(2));
+    link.title = WORDS.slice(2);
 
     var overlaps = function (a, b) {
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -97,31 +127,53 @@
         ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
         : getComputedStyle(el).visibility !== "hidden";
     };
-    // What stands where the link does: 2 a control, 1 words or a picture, 0
-    // nothing. Measured from the boxes, not by hit testing, which misses what
-    // ignores the pointer. A game's own canvas cannot be read.
-    var covers = function () {
-      var box = link.getBoundingClientRect();
-      var under = function (rects) { return Array.prototype.some.call(rects, function (r) { return overlaps(r, box); }); };
-      var controls = document.querySelectorAll(CONTROLS);
-      for (var i = 0; i < controls.length; i++) {
-        if (controls[i] !== link && under(controls[i].getClientRects()) && isShown(controls[i])) return 2;
-      }
-      var pictures = document.querySelectorAll("img,svg");
-      for (var j = 0; j < pictures.length; j++) {
-        var r = pictures[j].getBoundingClientRect();
+    // Everything on the screen the link should not cover: [box, cost], where a
+    // control costs Infinity and words cost by the size of their letters, so
+    // that a game's name is the last to be covered. Measured from the boxes, not
+    // by hit testing, which misses what ignores the pointer. A game's own canvas
+    // cannot be read.
+    var PICTURE = 24; // as much as a line of letters 24 px high
+    var obstacles = function () {
+      var found = [];
+      var add = function (rects, cost) {
+        Array.prototype.forEach.call(rects, function (r) {
+          if (r.width && r.height && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth) found.push([r, cost]);
+        });
+      };
+      Array.prototype.forEach.call(document.querySelectorAll(CONTROLS), function (el) {
+        if (el !== link && isShown(el)) add(el.getClientRects(), Infinity);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("img,svg"), function (el) {
+        var r = el.getBoundingClientRect();
         var backdrop = r.width * r.height > (window.innerWidth * window.innerHeight) / 2;
-        if (!backdrop && overlaps(r, box) && isShown(pictures[j])) return 1;
-      }
+        if (!backdrop && isShown(el)) add([r], PICTURE);
+      });
       var words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       var range = document.createRange();
       for (var node = words.nextNode(); node; node = words.nextNode()) {
         var parent = node.parentElement;
         if (!node.data.trim() || !parent || parent === link || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName)) continue;
         range.selectNodeContents(node);
-        if (under(range.getClientRects()) && isShown(parent)) return 1;
+        if (isShown(parent)) add(range.getClientRects(), parseFloat(getComputedStyle(parent).fontSize) || 16);
       }
-      return 0;
+      return found;
+    };
+    var cost = function (found) {
+      var box = link.getBoundingClientRect();
+      return found.reduce(function (worst, o) { return o[1] > worst && overlaps(o[0], box) ? o[1] : worst; }, 0);
+    };
+
+    // The first free place; failing that, the one over the smallest words (the
+    // link goes at the first press); never one over a control.
+    var cheapest = function (found) {
+      var best = null, least = Infinity;
+      var spots = places();
+      for (var i = 0; i < spots.length && least > 0; i++) {
+        place(spots[i]);
+        var here = cost(found);
+        if (here < least) { least = here; best = spots[i]; }
+      }
+      return best;
     };
 
     var done = false;
@@ -134,16 +186,10 @@
         return;
       }
       if (!link.parentNode) document.body.appendChild(link);
-      if (at && !covers()) return; // still free: never move it without a reason
-      at = null;
-      // A free corner; failing that, one with only words in it (the link goes
-      // at the first press); never one with a control.
-      for (var worst = 0; worst <= 1 && !at; worst++) {
-        for (var i = 0; i < CORNERS.length && !at; i++) {
-          place(CORNERS[i]);
-          if (covers() <= worst) at = CORNERS[i];
-        }
-      }
+      var found = obstacles();
+      if (at && !cost(found)) return; // still free: never move it without a reason
+      at = cheapest(found);
+      if (at) place(at);
       style({ "visibility": at ? "visible" : "hidden" });
     };
 
