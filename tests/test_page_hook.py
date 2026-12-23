@@ -315,7 +315,10 @@ global.window = {
 };
 global.document = { currentScript: { src: "https://rps.example.com/__arcade__/real-play.js" }, referrer: REFERRER, hidden: false };
 let now = Date.parse("2026-12-22T12:00:00Z");
-Date.now = () => now;
+globalThis.Date = class extends Date {
+  constructor(...given) { given.length ? super(...given) : super(now); }
+  static now() { return now; }
+};
 let tick = null;
 global.setInterval = (f, ms) => { if (ms === 100) { return 1; } tick = f; return 2; };
 global.clearInterval = (id) => { if (id === 2) tick = null; };
