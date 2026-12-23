@@ -82,16 +82,36 @@ class Row(object):
 class Report(object):
     """`rows` are the games with anything to say, most played first."""
 
-    def __init__(self, monday, rows, realSince, detailsSince, notes):
+    def __init__(self, monday, rows, realSince, detailsSince, notes, social=True):
         self.monday = monday
         self.rows = rows
         self.realSince = realSince
         self.detailsSince = detailsSince
         self.notes = notes
+        self.social = social  # whether scores, achievements and likes were at hand
 
     @property
     def sunday(self):
         return self.monday + datetime.timedelta(days=6)
+
+    def _measured(self, since):
+        return since is not None and since <= self.sunday.isoformat()
+
+    @property
+    def realMeasured(self):
+        """Whether real plays were counted on any day of the week: a zero
+        from before that would read as nobody having played."""
+        return self._measured(self.realSince)
+
+    @property
+    def detailsMeasured(self):
+        return self._measured(self.detailsSince)
+
+    @property
+    def realComparable(self):
+        """Whether the whole week before was counted too."""
+        before = self.monday - datetime.timedelta(days=7)
+        return self.realSince is not None and self.realSince <= before.isoformat()
 
     def total(self, name, before=False):
         return sum(row.count(name, before) for row in self.rows)
@@ -148,7 +168,7 @@ def compile(plays, social, monday):
         )
     elif detailsSince > (monday - datetime.timedelta(days=28)).isoformat():
         notes.append("Everyone looked new when returning players were first measured (%s)." % detailsSince)
-    return Report(monday, rows, realSince, detailsSince, notes)
+    return Report(monday, rows, realSince, detailsSince, notes, social is not None)
 
 
 # --- drawing ----------------------------------------------------------------
@@ -162,24 +182,27 @@ def _share(part, whole):
     return "%d%%" % round(100.0 * part / whole) if whole else "-"
 
 
+def _summary(report):
+    """The week in one line, saying what was not measured instead of zero."""
+    real = "real plays not measured"
+    if report.realMeasured:
+        real = "%d real plays" % report.total("real")
+        if report.realComparable:
+            real += " (%s)" % _signed(report.total("real") - report.total("real", True))
+    loads = _signed(report.total("loads") - report.total("loads", True))
+    parts = [real, "%d page loads (%s)" % (report.total("loads"), loads)]
+    if report.social:
+        parts += ["%d scores" % report.total("scores"), "%d new likes" % report.total("likes")]
+    return ", ".join(parts) + "."
+
+
 def text(report):
     """A few lines for a log or a notification."""
-    lines = [
-        "Arcade, %s to %s: %d real plays (%s), %d page loads (%s), %d scores, %d new likes."
-        % (
-            report.monday,
-            report.sunday,
-            report.total("real"),
-            _signed(report.total("real") - report.total("real", True)),
-            report.total("loads"),
-            _signed(report.total("loads") - report.total("loads", True)),
-            report.total("scores"),
-            report.total("likes"),
-        )
-    ]
-    lines += [
-        "  %-26s %4d real of %4d" % (r.title[:26], r.count("real"), r.count("loads")) for r in report.rows[:5]
-    ]
+    lines = ["Arcade, %s to %s: %s" % (report.monday, report.sunday, _summary(report))]
+    for row in report.rows[:5]:
+        real = "%4d real of %4d" % (row.count("real"), row.count("loads"))
+        loads = "%4d page loads" % row.count("loads")
+        lines.append("  %-26s %s" % (row.title[:26], real if report.realMeasured else loads))
     return "\n".join(lines + report.notes) + "\n"
 
 
@@ -209,7 +232,9 @@ def _parts(heading, pairs, whole):
 
 
 def sections(report):
-    """The report's tables as HTML, under whatever heading a page gives them."""
+    """The report's tables as HTML, under whatever heading a page gives them.
+    A dash stands for what was not measured."""
+    known = lambda measured, value: value if measured else "-"  # noqa: E731
     games = []
     for row in report.rows:
         real, loads = row.count("real"), row.count("loads")
@@ -217,14 +242,14 @@ def sections(report):
         games.append(
             (
                 html.escape(row.title),
-                real,
-                _signed(row.change("real")),
+                known(report.realMeasured, real),
+                known(report.realComparable, _signed(row.change("real"))),
                 loads,
                 _signed(row.change("loads")),
-                '<span class="few">%s</span>' % share if loads < FEW else share,
-                row.count("scores"),
-                row.count("unlocks"),
-                row.count("likes"),
+                known(report.realMeasured, '<span class="few">%s</span>' % share if loads < FEW else share),
+                known(report.social, row.count("scores")),
+                known(report.social, row.count("unlocks")),
+                known(report.social, row.count("likes")),
             )
         )
     together = report.together()
@@ -277,10 +302,10 @@ def sections(report):
             games,
         ),
         '<p class="soft">Changes are against the week before. Each visitor counts once per game per day, so '
-        "someone who played on three days counts three times. A share in grey is of fewer than %d loads.</p>"
-        % FEW,
+        "someone who played on three days counts three times. A share in grey is of fewer than %d loads. "
+        "A dash means it was not measured.</p>" % FEW,
     ]
-    if real:
+    if real and report.detailsMeasured:
         body.append('<div class="groups">')
         body.append(_parts("How long they played", together.lengths(), real))
         body.append(_parts("Where they came from", sources + unsaid, real))
@@ -317,6 +342,6 @@ def page(report):
     heading = "<h1>Arcade, %s to %s</h1>\n<p>%s</p>\n" % (
         report.monday.strftime("%d %B"),
         report.sunday.strftime("%d %B %Y"),
-        html.escape(text(report).splitlines()[0].split(": ", 1)[1]),
+        html.escape(_summary(report)),
     )
     return document("Arcade week of %s" % report.monday, "", heading + sections(report))

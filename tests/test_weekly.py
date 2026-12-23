@@ -87,8 +87,31 @@ def test_the_report_says_what_it_cannot_say():
 
 def test_an_empty_arcade_still_makes_a_report():
     report = weekly.compile(plays(), None, MONDAY)
-    assert "0 real plays (same)" in weekly.text(report)
+    assert "real plays not measured, 0 page loads (same).\n" in weekly.text(report)
     assert "<h1>Arcade, 28 December to 03 January 2027</h1>" in weekly.page(report)
+
+
+def test_a_week_before_counting_began_is_not_a_week_nobody_played():
+    old = {
+        "title": "Old",
+        "milestones": ["won"],
+        "days": {DAY[1]: {"loads": 40}, DAY[7]: {"loads": 9, "real": 3}},
+    }
+    report = weekly.compile(plays(old=old), SOCIAL, MONDAY)
+    assert not report.realMeasured and "0 real" not in weekly.text(report)
+    assert "real plays not measured, 40 page loads (+40), 3 scores" in weekly.text(report)
+    cells = "<td>Old</td><td>-</td><td>-</td><td>40</td><td>+40</td><td>-</td><td>0</td>"
+    assert cells in weekly.page(report)
+    # The first week with a count shows it, but not a change from an uncounted week.
+    report = weekly.compile(plays(old=old), None, MONDAY + datetime.timedelta(days=7))
+    assert "3 real plays, 9 page loads (-31)." in weekly.text(report)
+    assert "<td>3</td><td>-</td><td>9</td><td>-31</td>" in weekly.page(report)
+    assert "How long they played" not in weekly.page(report)
+
+
+def test_a_counted_quiet_week_is_still_a_zero():
+    quiet = rps({DAY[-14]: {"loads": 1, "real": 1}, DAY[0]: {"loads": 1}})
+    assert "0 real plays (same)" in weekly.text(weekly.compile(plays(rps=quiet), SOCIAL, MONDAY))
 
 
 def test_the_page_is_whole_and_escaped():
@@ -127,7 +150,7 @@ def test_from_the_store_to_the_page(tmp_path, capsys):
     out = tmp_path / "reports"
     args = ["weekly-report", "--plays", str(tmp_path / "plays.json"), "--out", str(out)]
     assert main(args + ["--week", today.isoformat()]) == 0
-    assert "1 real plays (+1)" in capsys.readouterr().out
+    assert "1 real plays, 1 page loads (+1)." in capsys.readouterr().out
     assert [p.name for p in out.iterdir()] == ["%s.html" % weekly.weekOf(today)]
     (tmp_path / "plays.json").write_text('{"format": 2}')
     assert main(args) == 1
