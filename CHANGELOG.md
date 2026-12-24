@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.16] - 2026-12-23
+
 ### Added
 
 - A loading screen for the Pygame games: the game's picture and a progress bar instead of blue on green.
